@@ -110,6 +110,31 @@
 
         .dash-header { position: sticky; top: 0.5rem; z-index: 1000; display: flex; justify-content: space-between; align-items: center; background: #ffffff; padding: 1.25rem 2rem; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 2rem; border-right: 5px solid var(--accent); flex-wrap: wrap; gap: 1rem; }
 
+        .perm-item { display:flex; align-items:center; gap:0.4rem; font-size:0.85rem; font-weight:700; color:var(--text); background:#fff; border:1px solid var(--border); border-radius:0.5rem; padding:0.4rem 0.6rem; cursor:pointer; }
+        .perm-item input { width:18px; height:18px; flex-shrink:0; }
+        .staff-admin-card { background:#f8fafc; border:1px solid var(--border); border-right:4px solid var(--accent); border-radius:0.75rem; padding:1rem; margin-bottom:1rem; }
+        .staff-table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:0.6rem; }
+        .staff-table { width:100%; border-collapse:collapse; text-align:right; font-size:0.85rem; min-width:420px; }
+        .staff-table th { background:#f1f5f9; padding:0.5rem; color:var(--secondary); white-space:nowrap; }
+        .staff-table td { padding:0.5rem; border-top:1px solid var(--border); vertical-align:top; }
+
+        @media (max-width: 768px) {
+            #dashboardSection { padding: 0.6rem; padding-bottom: 110px; }
+            .dash-header { top: 0.25rem; padding: 0.4rem 0.6rem; margin-bottom: 0.75rem; gap: 0.4rem; flex-wrap: nowrap; border-radius: 0.75rem; border-right-width: 4px; }
+            .dash-header > div:first-child { gap: 0.5rem !important; flex: 1; min-width: 0; }
+            .dash-header > div:first-child > div > div:first-child { display: none; }
+            .dash-header h2 { font-size: 0.8rem !important; line-height: 1.3; }
+            .dash-avatar { width: 36px; height: 36px; border-width: 2px; }
+            .dash-header > div:last-child { flex-wrap: nowrap !important; gap: 0.3rem !important; flex-shrink: 0; }
+            .dash-header .btn { padding: 0.3rem 0.5rem !important; font-size: 0.7rem; border-radius: 0.45rem; box-shadow: none; }
+            .welcome-banner { padding: 0.55rem; font-size: 0.85rem; margin-bottom: 0.75rem; border-right-width: 4px; }
+            .team-analytics-card, .top-scorers-card, .player-profile-container, .admin-box { padding: 0.9rem; margin-bottom: 0.9rem; }
+            .matches-grid { grid-template-columns: 1fr; }
+            .admin-floating-bar { bottom: 8px; padding: 0.4rem 0.6rem; gap: 0.4rem; }
+            .btn-save, .btn-undo { padding: 0.45rem 0.6rem; font-size: 0.8rem; }
+            .modal-card { padding: 1rem; }
+        }
+
         .team-analytics-card, .top-scorers-card { background: #ffffff; border-radius: 1rem; padding: 1.75rem; margin-bottom: 2rem; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border-top: 5px solid var(--accent); }
         .team-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
         .team-stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.85rem; text-align: center; }
@@ -194,7 +219,7 @@
         <div id="welcomeMessageContainer"></div>
 
         <!-- قسم مباريات وإحصائيات الفريق العامة -->
-        <div class="team-analytics-card">
+        <div class="team-analytics-card" id="teamAnalyticsCard">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
                 <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900;">📊 السجل الإحصائي والتحليلي العام للفريق</h3>
             </div>
@@ -218,9 +243,15 @@
         </div>
 
         <!-- قسم أكثر اللاعبين تسجيلاً للأهداف -->
-        <div class="top-scorers-card">
+        <div class="top-scorers-card" id="topScorersCard">
             <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🏆 قائمة هدافي الفريق (أكثر اللاعبين تسجيلاً للأهداف)</h3>
             <div id="topScorersContainer"></div>
+        </div>
+
+        <!-- سجلات الجهاز الفني (إصابات وغيرها) -->
+        <div class="top-scorers-card hidden" id="staffRecordsCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🩺 سجلات الجهاز الفني</h3>
+            <div id="staffRecordsContainer"></div>
         </div>
 
         <!-- لوحة التحكم الإدارية للأدمن والمدير الفني -->
@@ -260,6 +291,13 @@
                     </div>
                     <button onclick="addNewPlayer()" class="btn" style="background:var(--success); height: 45px; width:100%;">➕ إضافة اللاعب</button>
                 </div>
+            </div>
+
+            <!-- إدارة الجهاز الفني (للكابتن فقط) -->
+            <div id="staffMgmtSection" class="hidden" style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 2px dashed var(--border);">
+                <h3 style="color:var(--secondary); margin-bottom:0.5rem; font-size:1.1rem;">👥 إدارة الجهاز الفني</h3>
+                <p style="font-size:0.85rem; color:var(--text-light); font-weight:700; margin-bottom:0.75rem;">أضف مدير فني أو دكتور أو مدرب، وحدّد صلاحيات كل واحد والخانات اللي يشتغل عليها.</p>
+                <button onclick="openStaffAdmin()" class="btn" style="background:var(--secondary);">👥 فتح إدارة الجهاز الفني</button>
             </div>
         </div>
 
@@ -350,6 +388,46 @@
             <div style="display:flex; gap:1rem; justify-content:center; margin-top:1.5rem;">
                 <button onclick="savePlayerProfileEdit()" class="btn" style="background:var(--success); width:auto; padding:0.6rem 2rem;">💾 حفظ التعديلات</button>
                 <button onclick="closePlayerEditProfileModal()" class="btn" style="background:var(--danger); width:auto; padding:0.6rem 2rem;">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إدارة الجهاز الفني -->
+    <div id="staffAdminModal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width:820px;">
+            <h3 style="color:var(--primary); margin-bottom:0.75rem; border-bottom:2px solid var(--accent); padding-bottom:0.5rem;">👥 إدارة الجهاز الفني</h3>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:0.6rem; align-items:end; background:#f8fafc; padding:0.75rem; border-radius:0.6rem; border:1px solid var(--border); margin-bottom:1rem;">
+                <div class="form-group" style="margin-bottom:0;"><label>الاسم:</label><input type="text" id="newStaffName" class="form-control" style="text-align:right; letter-spacing:normal;" placeholder="اسم العضو"></div>
+                <div class="form-group" style="margin-bottom:0;"><label>الوظيفة:</label>
+                    <select id="newStaffRole" class="form-control" style="letter-spacing:normal;">
+                        <option value="manager">مدير فني</option>
+                        <option value="doctor">طبيب</option>
+                        <option value="coach">مدرب</option>
+                        <option value="other">أخرى</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;"><label>المسمى (اختياري):</label><input type="text" id="newStaffTitle" class="form-control" style="text-align:right; letter-spacing:normal;" placeholder="مثال: مدرب حراس"></div>
+                <div class="form-group" style="margin-bottom:0;"><label>كود الدخول:</label><input type="text" id="newStaffPass" class="form-control" placeholder="123456"></div>
+                <button onclick="addStaffMember()" class="btn" style="background:var(--success); height:45px;">➕ إضافة</button>
+            </div>
+            <div id="staffAdminList"></div>
+            <p style="font-size:0.8rem; color:var(--text-light); font-weight:700; margin-top:0.5rem;">بعد أي تعديل اضغط "💾 حفظ وتحديث البيانات" من الشريط السفلي.</p>
+            <div style="display:flex; justify-content:center; margin-top:1rem;">
+                <button onclick="closeStaffAdmin()" class="btn" style="background:var(--danger); width:auto; padding:0.6rem 2rem;">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة سجل للجهاز الفني -->
+    <div id="staffRecordModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3 id="sr_title" style="color:var(--primary); margin-bottom:1rem; border-bottom:2px solid var(--accent); padding-bottom:0.5rem;">إضافة سجل</h3>
+            <input type="hidden" id="sr_staffId">
+            <input type="hidden" id="sr_recordId">
+            <div id="sr_fields"></div>
+            <div style="display:flex; gap:1rem; justify-content:center; margin-top:1.5rem;">
+                <button onclick="saveStaffRecord()" class="btn" style="background:var(--success); width:auto; padding:0.6rem 2rem;">💾 حفظ</button>
+                <button onclick="closeStaffRecordModal()" class="btn" style="background:var(--danger); width:auto; padding:0.6rem 2rem;">إلغاء</button>
             </div>
         </div>
     </div>
@@ -566,6 +644,7 @@
         let playersFullDatabase = [];
         let teamOverallMatches = [];
         let historyStack = [];
+        let staffDatabase = [], currentStaff = null, deletedStaffIds = [], deletedStaffRecordIds = [];
 
         // تنظيف مباريات الفريق: حذف المباريات بدون اسم، وإعطاء رقم تعريف فريد لكل مباراة
         function cleanTeamMatches(list) {
@@ -619,21 +698,25 @@
                     }
 
                     try {
-                        let teamParsed = result.teamData ? JSON.parse(result.teamData) : [];
-                        teamOverallMatches = (Array.isArray(teamParsed) && teamParsed.length > 0) ? teamParsed : initialTeamMatches;
+                        const tp = parseTeamPayload(result.teamData);
+                        teamOverallMatches = (tp.matches && tp.matches.length > 0) ? tp.matches : initialTeamMatches;
+                        staffDatabase = tp.staff || [];
                     } catch(err) {
                         teamOverallMatches = initialTeamMatches;
                     }
                     teamOverallMatches = cleanTeamMatches(teamOverallMatches);
+                    if (currentStaff) { currentStaff = staffDatabase.find(s => s.id === currentStaff.id) || currentStaff; }
 
                     localStorage.setItem('hz_players_db', JSON.stringify(playersFullDatabase));
                     localStorage.setItem('hz_team_matches', JSON.stringify(teamOverallMatches));
+                    localStorage.setItem('hz_staff', JSON.stringify(staffDatabase));
 
                     refreshActiveDataset();
                     updateTeamAnalyticsUI();
                     renderTopScorers();
                     if(!document.getElementById('dashboardSection').classList.contains('hidden')) {
                         displayPlayers(activeDataset);
+                        renderStaffRecords();
                     }
                 } catch(e) {
                     console.error("فشل تحميل البيانات من الشيت:", e);
@@ -646,6 +729,7 @@
                     const stored = localStorage.getItem('hz_players_db');
                     playersFullDatabase = stored ? JSON.parse(stored) : initialPlayers;
                     teamOverallMatches = JSON.parse(localStorage.getItem('hz_team_matches')) || initialTeamMatches;
+                    try { staffDatabase = JSON.parse(localStorage.getItem('hz_staff')) || []; } catch(_) { staffDatabase = []; }
                     refreshActiveDataset();
                     updateTeamAnalyticsUI();
                     renderTopScorers();
@@ -660,7 +744,8 @@
         function saveStateToHistory() {
             historyStack.push({
                 players: JSON.parse(JSON.stringify(playersFullDatabase)),
-                team: JSON.parse(JSON.stringify(teamOverallMatches))
+                team: JSON.parse(JSON.stringify(teamOverallMatches)),
+                staff: JSON.parse(JSON.stringify(staffDatabase))
             });
         }
 
@@ -669,7 +754,10 @@
                 const previousState = historyStack.pop();
                 playersFullDatabase = previousState.players;
                 teamOverallMatches = previousState.team;
-                
+                if (previousState.staff) staffDatabase = previousState.staff;
+                renderStaffRecords();
+                if (!document.getElementById('staffAdminModal').classList.contains('hidden')) renderStaffAdmin();
+
                 refreshActiveDataset();
                 updateTeamAnalyticsUI();
                 renderTopScorers();
@@ -679,10 +767,20 @@
             }
         }
 
-        function saveAllChangesToDatabase() {
+        async function saveAllChangesToDatabase() {
+            if(GOOGLE_SCRIPT_URL !== "") {
+                // ندمج سجلات الجهاز الفني اللي أضافها الأعضاء (زي الدكتور) بعد ما فتحت الصفحة، عشان ما تضيعش
+                try {
+                    const cr = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
+                    const cj = await cr.json();
+                    const ct = parseTeamPayload(cj.teamData);
+                    if (ct.staff) { mergeCloudStaffRecords(ct.staff); renderStaffRecords(); }
+                } catch (e) {}
+            }
             localStorage.setItem('hz_players_db', JSON.stringify(playersFullDatabase));
             localStorage.setItem('hz_team_matches', JSON.stringify(teamOverallMatches));
-            
+            localStorage.setItem('hz_staff', JSON.stringify(staffDatabase));
+
             if(GOOGLE_SCRIPT_URL !== "") {
                 const saveBtn = document.querySelector('.btn-save');
                 saveBtn.innerText = "⏳ جارٍ الحفظ في جوجل شيت...";
@@ -694,20 +792,25 @@
                     body: JSON.stringify({
                         action: "saveData",
                         playersData: sentPlayers,
-                        teamData: JSON.stringify(teamOverallMatches)
+                        teamData: buildTeamPayload()
                     })
                 }).then(async () => {
                     // نتأكد إن البيانات اتحفظت فعلاً في الشيت بقراءتها تاني
                     await new Promise(r => setTimeout(r, 2500));
-                    let verified = false;
+                    let verified = false, staffOk = true;
                     try {
                         const chk = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
                         const j = await chk.json();
                         const a = JSON.parse(j.playersData || "[]");
                         const countM = arr => arr.reduce((s, p) => s + ((p.matches || []).length), 0);
                         verified = Array.isArray(a) && a.length === playersFullDatabase.length && countM(a) === countM(playersFullDatabase);
+                        const cs = parseTeamPayload(j.teamData).staff || [];
+                        const countR = arr => arr.reduce((s, x) => s + ((x.records || []).length) + ((x.fields || []).length), 0);
+                        staffOk = cs.length === staffDatabase.length && countR(cs) === countR(staffDatabase);
                     } catch (e) {}
-                    if (verified) {
+                    if (verified && !staffOk) {
+                        alert("⚠️ بيانات اللاعبين اتحفظت، لكن بيانات الجهاز الفني ما اتأكدتش في الشيت. جرّب الحفظ تاني، ولو المشكلة مستمرة ابعتلي كود سكريبت جوجل.");
+                    } else if (verified) {
                         alert("✅ تم الحفظ في Google Sheets وتأكدت إن البيانات اتسجلت بنجاح!");
                     } else {
                         alert("⚠️ البيانات اتحفظت في المتصفح بس ما اتأكدش إنها وصلت للشيت. تأكد إن سكريبت جوجل اتحدّث ونُشر كنسخة جديدة، وجرب الحفظ تاني.");
@@ -743,6 +846,16 @@
                 setupAdminUI(false, true);
                 renderDashboard("لوحة متابعة المدير الفني (إشراف ومتابعة)");
             } 
+            else if (staffDatabase.find(s => String(s.passCode) === String(passCode))) {
+                const st = staffDatabase.find(s => String(s.passCode) === String(passCode));
+                isAdmin = false; currentStaff = st;
+                document.body.classList.remove('is-admin');
+                isManager = can('viewAllPlayers');
+                activeDataset = isManager ? [...playersFullDatabase] : [];
+                setupAdminUI(false, false);
+                welcomeBox.innerHTML = `<div class="welcome-banner">مرحباً بك ${escapeHtml(roleTitleOf(st))} ${escapeHtml(st.name)}</div>`;
+                renderDashboard(`لوحة ${roleTitleOf(st)}: ${st.name}`);
+            }
             else {
                 isAdmin = false; isManager = false;
                 document.body.classList.remove('is-admin');
@@ -1354,7 +1467,7 @@
 
             // نجيب آخر نسخة من الشيت ونمسح رسالة هذا اللاعب فقط، عشان منكتبش فوق تعديلات الكابتن
             let playersToSave = playersFullDatabase;
-            let teamToSave = JSON.stringify(teamOverallMatches);
+            let teamToSave = buildTeamPayload();
             try {
                 const res = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
                 const cloud = await res.json();
@@ -1388,6 +1501,7 @@
             updateTeamAnalyticsUI();
             renderTopScorers();
             displayPlayers(activeDataset);
+            applyRoleUI();
         }
 
         function displayPlayers(playersArray) {
@@ -1409,7 +1523,7 @@
                             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                                 ${canEdit ? `<button onclick="movePlayer('${player.id}', -1)" title="تحريك اللاعب لأعلى" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▲</button><button onclick="movePlayer('${player.id}', 1)" title="تحريك اللاعب لأسفل" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▼</button>` : ''}
                                 ${canEdit ? `<button onclick="openEditPlayerProfileModal('${player.id}')" class="btn-edit-match" style="background:var(--accent); color:#000;">⚙️ تعديل بيانات اللاعب</button>` : ''}
-                                ${(canEdit || isManager) ? `<button onclick="openAddMatchModal('${player.id}')" class="btn-add-match" style="margin:0;">➕ إضافة مباراة للاعب</button>` : ''}
+                                ${(canEdit || (isManager && !currentStaff)) ? `<button onclick="openAddMatchModal('${player.id}')" class="btn-add-match" style="margin:0;">➕ إضافة مباراة للاعب</button>` : ''}
                                 ${canEdit ? `<button onclick="deletePlayer('${player.id}')" class="btn-delete-match" style="padding:0.6rem 1rem; font-size:0.85rem; width:auto; margin:0;">🗑️ حذف اللاعب</button>` : ''}
                             </div>
                         </div>
@@ -1611,6 +1725,349 @@
             }).catch(() => {
                 alert("تعذر إرسال الطلب، تأكد من الاتصال.");
             }).finally(() => { btn.disabled = false; });
+        }
+
+        // ================= الجهاز الفني =================
+        const HARD_CODES = ["775533002007", "99113355"];
+        const STAFF_PERMS = [
+            { k: 'viewAllPlayers', l: 'عرض إحصائيات اللاعبين' },
+            { k: 'viewTeamStats', l: 'عرض إحصائيات الفريق والهدافين' },
+            { k: 'viewStaffRecords', l: 'عرض سجلات باقي الجهاز الفني (مثل الإصابات)' },
+            { k: 'editOwnRecords', l: 'إدخال وتعديل سجلاته الخاصة' }
+        ];
+        const ROLE_DEFAULTS = {
+            manager: { title: 'مدير فني', perms: { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: true, editOwnRecords: false } },
+            doctor:  { title: 'طبيب', perms: { viewAllPlayers: false, viewTeamStats: false, viewStaffRecords: false, editOwnRecords: true } },
+            coach:   { title: 'مدرب', perms: { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: false, editOwnRecords: false } },
+            other:   { title: 'عضو جهاز فني', perms: { viewAllPlayers: false, viewTeamStats: false, viewStaffRecords: false, editOwnRecords: true } }
+        };
+        const MANAGER_DEFAULT_PERMS = { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: true, addPlayerMatches: true, sendMessages: true };
+
+        function can(p) {
+            if (isAdmin) return true;
+            if (currentStaff) return !!(currentStaff.permissions || {})[p];
+            if (isManager) return !!MANAGER_DEFAULT_PERMS[p];
+            return false;
+        }
+
+        function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+        function roleTitleOf(s) { return (s.title && s.title.trim()) || (ROLE_DEFAULTS[s.role] ? ROLE_DEFAULTS[s.role].title : 'عضو جهاز فني'); }
+
+        function parseTeamPayload(str) {
+            const out = { matches: null, staff: null };
+            try {
+                const p = str ? JSON.parse(str) : null;
+                if (Array.isArray(p)) out.matches = p;
+                else if (p && typeof p === 'object') {
+                    if (Array.isArray(p.matches)) out.matches = p.matches;
+                    if (Array.isArray(p.staff)) out.staff = p.staff;
+                }
+            } catch (e) {}
+            return out;
+        }
+
+        function buildTeamPayload() { return JSON.stringify({ matches: teamOverallMatches, staff: staffDatabase }); }
+
+        function defaultFieldsForRole(role) {
+            if (role === 'doctor') return [
+                { id: newId('f_'), label: 'اللاعب', type: 'player' },
+                { id: newId('f_'), label: 'نوع الإصابة', type: 'text' },
+                { id: newId('f_'), label: 'تاريخ الإصابة', type: 'date' },
+                { id: newId('f_'), label: 'مدة الإصابة', type: 'text' }
+            ];
+            return [];
+        }
+
+        function fieldTypeOptions(sel) {
+            const t = { text: 'نص', longtext: 'نص طويل', number: 'رقم', date: 'تاريخ', player: 'اختيار لاعب' };
+            return Object.keys(t).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${t[k]}</option>`).join('');
+        }
+
+        function isPassUsed(code, exceptStaffId) {
+            code = String(code);
+            return HARD_CODES.includes(code)
+                || playersFullDatabase.some(p => String(p.passCode) === code)
+                || staffDatabase.some(s => s.id !== exceptStaffId && String(s.passCode) === code);
+        }
+
+        function mergeCloudStaffRecords(cloudStaff) {
+            cloudStaff.forEach(cs => {
+                const ls = staffDatabase.find(x => x.id === cs.id);
+                if (!ls) return;
+                ls.records = ls.records || [];
+                const have = new Set(ls.records.map(r => r.id));
+                (cs.records || []).forEach(r => {
+                    if (!have.has(r.id) && !deletedStaffRecordIds.includes(r.id)) ls.records.push(r);
+                });
+            });
+        }
+
+        // ---------- واجهة حسب الدور ----------
+        function applyRoleUI() {
+            const show = (id, v) => { const e = document.getElementById(id); if (e) e.classList.toggle('hidden', !v); };
+            const isPlayerView = !isAdmin && !currentStaff && !!loggedInPlayer;
+            const teamView = isPlayerView || can('viewTeamStats');
+            show('teamAnalyticsCard', teamView);
+            show('topScorersCard', teamView);
+            show('staffMgmtSection', isAdmin);
+            if (currentStaff) {
+                show('adminPanel', false);
+                show('searchContainer', isManager);
+                show('contentContainer', isManager);
+            } else {
+                show('contentContainer', true);
+            }
+            renderStaffRecords();
+        }
+
+        // ---------- إدارة الأعضاء (للكابتن) ----------
+        function openStaffAdmin() { renderStaffAdmin(); document.getElementById('staffAdminModal').classList.remove('hidden'); }
+        function closeStaffAdmin() { document.getElementById('staffAdminModal').classList.add('hidden'); }
+
+        function renderStaffAdmin() {
+            const box = document.getElementById('staffAdminList');
+            if (!staffDatabase.length) { box.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا يوجد أعضاء جهاز فني بعد. أضف أول عضو من الأعلى.</p>'; return; }
+            box.innerHTML = staffDatabase.map(s => {
+                const perms = s.permissions || {};
+                const permHTML = STAFF_PERMS.map(p => `<label class="perm-item"><input type="checkbox" ${perms[p.k] ? 'checked' : ''} onchange="setStaffPerm('${s.id}','${p.k}',this.checked)"> ${p.l}</label>`).join('');
+                const fieldsHTML = (s.fields || []).map(f => `
+                    <div class="dynamic-stat-row">
+                        <input type="text" class="form-control" value="${escapeHtml(f.label)}" onchange="renameStaffField('${s.id}','${f.id}',this.value)">
+                        <select class="form-control" style="letter-spacing:normal; width:auto;" onchange="setStaffFieldType('${s.id}','${f.id}',this.value)">${fieldTypeOptions(f.type)}</select>
+                        <button type="button" class="btn-delete-match" style="width:auto; padding:0.5rem 0.8rem;" onclick="deleteStaffField('${s.id}','${f.id}')">🗑️</button>
+                    </div>`).join('') || '<p style="font-size:0.8rem; color:var(--text-light);">لا توجد خانات بعد.</p>';
+                return `
+                <div class="staff-admin-card">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:0.5rem; margin-bottom:0.75rem;">
+                        <div class="form-group" style="margin-bottom:0;"><label>الاسم:</label><input type="text" class="form-control" style="text-align:right;" value="${escapeHtml(s.name)}" onchange="updateStaffInfo('${s.id}','name',this.value)"></div>
+                        <div class="form-group" style="margin-bottom:0;"><label>المسمى:</label><input type="text" class="form-control" style="text-align:right;" value="${escapeHtml(roleTitleOf(s))}" onchange="updateStaffInfo('${s.id}','title',this.value)"></div>
+                        <div class="form-group" style="margin-bottom:0;"><label>كود الدخول:</label><input type="text" class="form-control" value="${escapeHtml(s.passCode)}" onchange="updateStaffInfo('${s.id}','passCode',this.value)"></div>
+                    </div>
+                    <div style="font-weight:800; color:var(--secondary); font-size:0.9rem; margin-bottom:0.4rem;">🔑 الصلاحيات:</div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:0.4rem; margin-bottom:0.75rem;">${permHTML}</div>
+                    <div style="font-weight:800; color:var(--secondary); font-size:0.9rem; margin-bottom:0.4rem;">📝 الخانات اللي يشتغل عليها:</div>
+                    ${fieldsHTML}
+                    <div class="dynamic-stat-row" style="background:#e2e8f0;">
+                        <input type="text" id="nf_label_${s.id}" class="form-control" placeholder="اسم خانة جديدة...">
+                        <select id="nf_type_${s.id}" class="form-control" style="letter-spacing:normal; width:auto;">${fieldTypeOptions('text')}</select>
+                        <button type="button" class="btn" style="width:auto; padding:0.5rem 0.9rem; background:var(--accent); color:#000;" onclick="addStaffField('${s.id}')">➕ خانة</button>
+                    </div>
+                    <div style="text-align:left; margin-top:0.5rem;"><button type="button" class="btn-delete-match" style="flex:none; padding:0.45rem 1rem;" onclick="deleteStaffMember('${s.id}')">🗑️ حذف العضو</button></div>
+                </div>`;
+            }).join('');
+        }
+
+        function addStaffMember() {
+            const name = document.getElementById('newStaffName').value.trim();
+            const role = document.getElementById('newStaffRole').value;
+            const title = document.getElementById('newStaffTitle').value.trim();
+            const pass = document.getElementById('newStaffPass').value.trim();
+            if (!name || !pass) { alert('اكتب الاسم وكود الدخول.'); return; }
+            if (isPassUsed(pass)) { alert('كود الدخول ده مستخدم بالفعل، اختار كود تاني.'); return; }
+            saveStateToHistory();
+            const def = ROLE_DEFAULTS[role] || ROLE_DEFAULTS.other;
+            staffDatabase.push({
+                id: newId('st_'), name, role, title: title || def.title, passCode: pass,
+                permissions: Object.assign({}, def.perms),
+                fields: defaultFieldsForRole(role), records: []
+            });
+            ['newStaffName', 'newStaffTitle', 'newStaffPass'].forEach(i => document.getElementById(i).value = '');
+            renderStaffAdmin(); renderStaffRecords();
+        }
+
+        function findStaff(id) { return staffDatabase.find(s => s.id === id); }
+
+        function updateStaffInfo(id, key, val) {
+            const s = findStaff(id); if (!s) return;
+            val = String(val).trim();
+            if (key === 'passCode') {
+                if (!val || isPassUsed(val, id)) { alert('الكود فاضي أو مستخدم بالفعل.'); renderStaffAdmin(); return; }
+            }
+            if (key === 'name' && !val) { renderStaffAdmin(); return; }
+            saveStateToHistory();
+            s[key] = val;
+            renderStaffRecords();
+        }
+
+        function setStaffPerm(id, k, v) {
+            const s = findStaff(id); if (!s) return;
+            saveStateToHistory();
+            s.permissions = s.permissions || {};
+            s.permissions[k] = !!v;
+        }
+
+        function addStaffField(id) {
+            const s = findStaff(id); if (!s) return;
+            const label = document.getElementById('nf_label_' + id).value.trim();
+            const type = document.getElementById('nf_type_' + id).value;
+            if (!label) { alert('اكتب اسم الخانة.'); return; }
+            saveStateToHistory();
+            s.fields = s.fields || [];
+            s.fields.push({ id: newId('f_'), label, type });
+            renderStaffAdmin(); renderStaffRecords();
+        }
+
+        function renameStaffField(sid, fid, val) {
+            const s = findStaff(sid); if (!s) return;
+            const f = (s.fields || []).find(x => x.id === fid); if (!f || !val.trim()) { renderStaffAdmin(); return; }
+            saveStateToHistory(); f.label = val.trim(); renderStaffRecords();
+        }
+
+        function setStaffFieldType(sid, fid, val) {
+            const s = findStaff(sid); if (!s) return;
+            const f = (s.fields || []).find(x => x.id === fid); if (!f) return;
+            saveStateToHistory(); f.type = val; renderStaffRecords();
+        }
+
+        function deleteStaffField(sid, fid) {
+            const s = findStaff(sid); if (!s) return;
+            if (!confirm('حذف الخانة؟ هتتشال قيمها من سجلات العضو كمان.')) return;
+            saveStateToHistory();
+            s.fields = (s.fields || []).filter(x => x.id !== fid);
+            (s.records || []).forEach(r => { if (r.values) delete r.values[fid]; });
+            renderStaffAdmin(); renderStaffRecords();
+        }
+
+        function deleteStaffMember(id) {
+            const s = findStaff(id); if (!s) return;
+            if (!confirm('حذف ' + s.name + ' وكل سجلاته نهائياً؟')) return;
+            saveStateToHistory();
+            deletedStaffIds.push(id);
+            staffDatabase = staffDatabase.filter(x => x.id !== id);
+            renderStaffAdmin(); renderStaffRecords();
+        }
+
+        // ---------- عرض السجلات ----------
+        function canEditStaffRecords(s) {
+            return isAdmin || (!!currentStaff && currentStaff.id === s.id && can('editOwnRecords'));
+        }
+
+        function staffCellText(f, v) {
+            if (v === undefined || v === null || v === '') return '—';
+            if (f.type === 'player') { const p = playersFullDatabase.find(x => String(x.id) === String(v)); return p ? p.name : String(v); }
+            return String(v);
+        }
+
+        function renderStaffRecords() {
+            const card = document.getElementById('staffRecordsCard');
+            const box = document.getElementById('staffRecordsContainer');
+            if (!card || !box) return;
+            let list = [];
+            if (isAdmin) list = staffDatabase;
+            else if (currentStaff || isManager) list = staffDatabase.filter(s => (currentStaff && s.id === currentStaff.id) || can('viewStaffRecords'));
+            if (!isAdmin) list = list.filter(s => (s.fields || []).length > 0);
+            if (!list.length) { card.classList.add('hidden'); box.innerHTML = ''; return; }
+            card.classList.remove('hidden');
+
+            box.innerHTML = list.map(s => {
+                const fields = s.fields || [];
+                const editable = canEditStaffRecords(s);
+                const recs = (s.records || []).slice().reverse();
+                const head = fields.map(f => `<th>${escapeHtml(f.label)}</th>`).join('') + (editable ? '<th></th>' : '');
+                const rows = recs.map(r => `<tr>${fields.map(f => `<td>${escapeHtml(staffCellText(f, (r.values || {})[f.id]))}</td>`).join('')}${editable ? `<td style="white-space:nowrap;"><button class="btn-edit-match" style="flex:none; margin-left:0.3rem;" onclick="openStaffRecordModal('${s.id}','${r.id}')">✏️</button><button class="btn-delete-match" style="flex:none;" onclick="deleteStaffRecord('${s.id}','${r.id}')">🗑️</button></td>` : ''}</tr>`).join('');
+                const table = fields.length
+                    ? `<div class="staff-table-wrap"><table class="staff-table"><thead><tr>${head}</tr></thead><tbody>${rows || `<tr><td colspan="${fields.length + (editable ? 1 : 0)}" style="text-align:center; color:var(--text-light);">لا توجد سجلات.</td></tr>`}</tbody></table></div>`
+                    : '<p style="font-size:0.85rem; color:var(--text-light); font-weight:700;">لا توجد خانات لهذا العضو بعد (أضفها من إدارة الجهاز الفني).</p>';
+                return `
+                <div style="margin-bottom:1.25rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">
+                        <h4 style="color:var(--secondary); font-size:1rem;">${escapeHtml(roleTitleOf(s))}: ${escapeHtml(s.name)}</h4>
+                        ${editable && fields.length ? `<button class="btn-add-match" style="margin:0;" onclick="openStaffRecordModal('${s.id}')">➕ إضافة سجل</button>` : ''}
+                    </div>
+                    ${table}
+                </div>`;
+            }).join('');
+        }
+
+        // ---------- نافذة السجل ----------
+        function openStaffRecordModal(staffId, recordId) {
+            const s = findStaff(staffId);
+            if (!s || !canEditStaffRecords(s)) return;
+            const rec = recordId ? (s.records || []).find(r => r.id === recordId) : null;
+            document.getElementById('sr_staffId').value = staffId;
+            document.getElementById('sr_recordId').value = recordId || '';
+            document.getElementById('sr_title').innerText = (rec ? '✏️ تعديل سجل' : '➕ إضافة سجل') + ' — ' + s.name;
+            document.getElementById('sr_fields').innerHTML = (s.fields || []).map(f => {
+                const v = rec && rec.values ? (rec.values[f.id] || '') : '';
+                let input;
+                if (f.type === 'player') {
+                    input = `<select id="sr_${f.id}" class="form-control" style="letter-spacing:normal;"><option value="">— اختر اللاعب —</option>${playersFullDatabase.map(p => `<option value="${escapeHtml(p.id)}" ${String(p.id) === String(v) ? 'selected' : ''}>${escapeHtml(p.name)} (#${escapeHtml(p.number)})</option>`).join('')}</select>`;
+                } else if (f.type === 'longtext') {
+                    input = `<textarea id="sr_${f.id}" class="form-control" rows="3" style="text-align:right; letter-spacing:normal;">${escapeHtml(v)}</textarea>`;
+                } else {
+                    const t = f.type === 'date' ? 'date' : (f.type === 'number' ? 'number' : 'text');
+                    input = `<input type="${t}" id="sr_${f.id}" class="form-control" style="text-align:right; letter-spacing:normal;" value="${escapeHtml(v)}">`;
+                }
+                return `<div class="form-group"><label>${escapeHtml(f.label)}:</label>${input}</div>`;
+            }).join('');
+            document.getElementById('staffRecordModal').classList.remove('hidden');
+        }
+
+        function closeStaffRecordModal() { document.getElementById('staffRecordModal').classList.add('hidden'); }
+
+        function saveStaffRecord() {
+            const s = findStaff(document.getElementById('sr_staffId').value);
+            if (!s || !canEditStaffRecords(s)) return;
+            const recordId = document.getElementById('sr_recordId').value;
+            const values = {};
+            (s.fields || []).forEach(f => { const el = document.getElementById('sr_' + f.id); if (el) values[f.id] = el.value.trim(); });
+            saveStateToHistory();
+            s.records = s.records || [];
+            if (recordId) {
+                const i = s.records.findIndex(r => r.id === recordId);
+                if (i > -1) s.records[i] = Object.assign({}, s.records[i], { values });
+            } else {
+                s.records.push({ id: newId('r_'), values, createdAt: new Date().toISOString() });
+            }
+            closeStaffRecordModal();
+            renderStaffRecords();
+            if (!isAdmin) persistOwnStaffRecords();
+        }
+
+        function deleteStaffRecord(staffId, recordId) {
+            const s = findStaff(staffId);
+            if (!s || !canEditStaffRecords(s)) return;
+            if (!confirm('حذف هذا السجل؟')) return;
+            saveStateToHistory();
+            deletedStaffRecordIds.push(recordId);
+            s.records = (s.records || []).filter(r => r.id !== recordId);
+            renderStaffRecords();
+            if (!isAdmin) persistOwnStaffRecords();
+        }
+
+        // حفظ سجلات عضو الجهاز الفني (غير الكابتن) في الشيت بدون المساس ببيانات الكابتن
+        async function persistOwnStaffRecords() {
+            if (!currentStaff || GOOGLE_SCRIPT_URL === "") return;
+            try { localStorage.setItem('hz_staff', JSON.stringify(staffDatabase)); } catch (e) {}
+            let cloud;
+            try {
+                const res = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
+                cloud = await res.json();
+            } catch (e) { alert('⚠️ تعذر الاتصال بالشيت، لم يتم الحفظ. جرّب مرة أخرى.'); return; }
+            const tp = parseTeamPayload(cloud.teamData);
+            const cloudStaff = tp.staff || [];
+            const target = cloudStaff.find(x => x.id === currentStaff.id);
+            if (!target) { alert('⚠️ حسابك غير موجود في الشيت، تواصل مع الكابتن.'); return; }
+            target.records = JSON.parse(JSON.stringify(currentStaff.records || []));
+            try {
+                await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: "saveData",
+                        playersData: cloud.playersData || JSON.stringify(playersFullDatabase),
+                        teamData: JSON.stringify({ matches: tp.matches || teamOverallMatches, staff: cloudStaff })
+                    })
+                });
+            } catch (e) { alert('⚠️ تعذر إرسال البيانات للشيت.'); return; }
+            await new Promise(r => setTimeout(r, 2000));
+            let ok = false;
+            try {
+                const chk = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
+                const j = await chk.json();
+                const me = (parseTeamPayload(j.teamData).staff || []).find(x => x.id === currentStaff.id);
+                ok = !!me && (me.records || []).length === (currentStaff.records || []).length;
+            } catch (e) {}
+            alert(ok ? '✅ تم الحفظ بنجاح.' : '⚠️ ما اتأكدتش إن البيانات وصلت للشيت، جرّب تاني.');
         }
 
         function logout() { location.reload(); }
