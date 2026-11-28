@@ -279,6 +279,12 @@
         </div>
         </div>
 
+        <!-- الكروت والإيقافات -->
+        <div class="top-scorers-card" id="cardsCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🟨🟥 الكروت والإيقافات</h3>
+            <div id="cardsContainer"></div>
+        </div>
+
         <!-- سجلات الجهاز الفني (إصابات وغيرها) -->
         <div class="top-scorers-card hidden" id="staffRecordsCard">
             <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🩺 سجلات الجهاز الفني</h3>
@@ -436,6 +442,7 @@
                         <option value="manager">مدير فني</option>
                         <option value="doctor">طبيب</option>
                         <option value="coach">مدرب</option>
+                        <option value="admin">إداري</option>
                         <option value="other">أخرى</option>
                     </select>
                 </div>
@@ -677,7 +684,7 @@
         let playersFullDatabase = [];
         let teamOverallMatches = [];
         let historyStack = [];
-        let staffDatabase = [], currentStaff = null, deletedStaffIds = [], deletedStaffRecordIds = [];
+        let staffDatabase = [], currentStaff = null, deletedStaffIds = [], deletedStaffRecordIds = [], deletedStaffCardIds = [];
 
         // تنظيف مباريات الفريق: حذف المباريات بدون اسم، وإعطاء رقم تعريف فريد لكل مباراة
         function cleanTeamMatches(list) {
@@ -838,7 +845,7 @@
                         const countM = arr => arr.reduce((s, p) => s + ((p.matches || []).length), 0);
                         verified = Array.isArray(a) && a.length === playersFullDatabase.length && countM(a) === countM(playersFullDatabase);
                         const cs = parseTeamPayload(j.teamData).staff || [];
-                        const countR = arr => arr.reduce((s, x) => s + ((x.records || []).length) + ((x.fields || []).length), 0);
+                        const countR = arr => arr.reduce((s, x) => s + ((x.records || []).length) + ((x.fields || []).length) + ((x.cards || []).length), 0);
                         staffOk = cs.length === staffDatabase.length && countR(cs) === countR(staffDatabase);
                     } catch (e) {}
                     if (verified && !staffOk) {
@@ -1017,6 +1024,92 @@
             });
         }
 
+        // ===== الكروت والإيقافات =====
+        function canManageCards() { return !!currentStaff && !!(currentStaff.permissions || {}).manageCards; }
+        function allCardEntries() { return (staffDatabase || []).reduce((acc, st) => acc.concat(st.cards || []), []); }
+
+        function cardsOf(p) {
+            let y = 0, r = 0;
+            allCardEntries().forEach(c => {
+                if (String(c.playerId) !== String(p.id)) return;
+                if (c.type === 'red') r++; else y++;
+            });
+            const reasons = [];
+            if (r > 0) reasons.push('الإيقاف بسبب الكرت الأحمر المباشر');
+            if (y >= 3) reasons.push('الإيقاف بسبب 3 كروت صفراء');
+            return { y, r, suspended: reasons.length > 0, reason: reasons.join(' + '), warning: reasons.length === 0 && y === 2 };
+        }
+
+        function addCardEntry() {
+            if (!canManageCards()) return;
+            const pid = document.getElementById('cardPlayerSel').value;
+            const type = document.getElementById('cardTypeSel').value;
+            const note = document.getElementById('cardNoteInput').value.trim();
+            if (!pid) { alert('اختار اللاعب الأول.'); return; }
+            saveStateToHistory();
+            currentStaff.cards = currentStaff.cards || [];
+            currentStaff.cards.push({ id: newId('c_'), playerId: pid, type: type === 'red' ? 'red' : 'yellow', note, createdAt: new Date().toISOString() });
+            renderCards();
+            displayPlayers(activeDataset);
+            persistOwnStaffRecords();
+        }
+
+        function deleteCardEntry(cardId) {
+            if (!canManageCards() || !confirm('حذف هذا الكرت؟')) return;
+            saveStateToHistory();
+            deletedStaffCardIds.push(cardId);
+            currentStaff.cards = (currentStaff.cards || []).filter(c => c.id !== cardId);
+            renderCards();
+            displayPlayers(activeDataset);
+            persistOwnStaffRecords();
+        }
+
+        function cardBadge(p) {
+            const c = cardsOf(p);
+            if (c.suspended) return `<span style="font-size:0.75rem; font-weight:800; padding:0.15rem 0.6rem; border-radius:1rem; background:#fee2e2; color:#b91c1c; margin-right:6px;">🟥 ${c.reason}</span>`;
+            if (c.warning) return `<span style="font-size:0.75rem; font-weight:800; padding:0.15rem 0.6rem; border-radius:1rem; background:#fef3c7; color:#92400e; margin-right:6px;">⚠️ 2 كارت أصفر - تنبيه</span>`;
+            return '';
+        }
+
+        function renderCards() {
+            const box = document.getElementById('cardsContainer');
+            if (!box) return;
+            const list = (playersFullDatabase || []).map(p => Object.assign({ p }, cardsOf(p)))
+                .filter(x => x.y > 0 || x.r > 0)
+                .sort((a, b) => (b.suspended - a.suspended) || (b.warning - a.warning) || (b.y - a.y));
+            let formHtml = '';
+            if (canManageCards()) {
+                const mine = (currentStaff.cards || []).slice().reverse();
+                formHtml = `<div style="background:#f1f5f9; border:2px dashed var(--accent); border-radius:0.75rem; padding:0.9rem; margin-bottom:1rem;">
+                    <div style="font-weight:800; color:var(--secondary); margin-bottom:0.6rem;">📋 إضافة كرت (إداري)</div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.5rem; align-items:end;">
+                        <select id="cardPlayerSel" class="form-control" style="letter-spacing:normal;"><option value="">— اختر اللاعب —</option>${playersFullDatabase.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (#${escapeHtml(p.number)})</option>`).join('')}</select>
+                        <select id="cardTypeSel" class="form-control" style="letter-spacing:normal;"><option value="yellow">🟨 كرت أصفر</option><option value="red">🟥 كرت أحمر مباشر</option></select>
+                        <input type="text" id="cardNoteInput" class="form-control" style="letter-spacing:normal; text-align:right;" placeholder="ملاحظة / المباراة (اختياري)">
+                        <button onclick="addCardEntry()" class="btn" style="background:var(--success);">➕ إضافة</button>
+                    </div>
+                    ${mine.length ? `<div style="margin-top:0.75rem; font-size:0.85rem;">${mine.map(c => { const pl = playersFullDatabase.find(x => String(x.id) === String(c.playerId)); return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.35rem 0; border-top:1px solid var(--border);"><span>${c.type === 'red' ? '🟥' : '🟨'} <strong>${escapeHtml(pl ? pl.name : '—')}</strong> ${c.note ? '— ' + escapeHtml(c.note) : ''}</span><button class="btn-delete-match" style="flex:none; padding:0.3rem 0.7rem;" onclick="deleteCardEntry('${c.id}')">🗑️</button></div>`; }).join('')}</div>` : ''}
+                </div>`;
+            }
+            if (!list.length) { box.innerHTML = formHtml + '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا توجد كروت مسجلة حتى الآن.</p>'; return; }
+            const warned = list.filter(x => x.warning);
+            let html = '';
+            if (warned.length) {
+                html += `<div style="background:#fef3c7; border:1px solid #f59e0b; border-right:5px solid #f59e0b; border-radius:0.6rem; padding:0.75rem 1rem; margin-bottom:0.75rem; font-weight:800; color:#92400e;">⚠️ تنبيه: لاعبون حاصلون على كارتين أصفرين، أي كارت أصفر تاني يعني إيقاف:<br><span style="font-weight:700;">${warned.map(x => escapeHtml(x.p.name)).join('، ')}</span></div>`;
+            }
+            html += list.map(x => {
+                const bg = x.suspended ? '#fee2e2' : (x.warning ? '#fffbeb' : '#f8fafc');
+                const bd = x.suspended ? '#ef4444' : (x.warning ? '#f59e0b' : 'var(--border)');
+                const note = x.suspended ? `<div style="font-size:0.8rem; font-weight:800; color:#b91c1c; margin-top:0.2rem;">🚫 ${x.reason}</div>`
+                    : (x.warning ? `<div style="font-size:0.8rem; font-weight:800; color:#92400e; margin-top:0.2rem;">⚠️ عليه كارتين أصفرين - تنبيه</div>` : '');
+                return `<div class="scorer-item" style="background:${bg}; border-color:${bd};">
+                    <div><div class="scorer-name" style="${x.suspended ? 'color:#b91c1c;' : ''}">${escapeHtml(x.p.name)} <span style="font-size:0.8rem; color:var(--text-light);">#${escapeHtml(x.p.number)}</span></div>${note}</div>
+                    <div style="font-weight:900; white-space:nowrap;">🟨 ${x.y} &nbsp; 🟥 ${x.r}</div>
+                </div>`;
+            }).join('');
+            box.innerHTML = formHtml + html;
+        }
+
         function renderTopAssists() {
             migrateAssists();
             [['official', 'topAssistsContainer'], ['friendly', 'topFriendlyAssistsContainer']].forEach(([type, cid]) => {
@@ -1041,6 +1134,7 @@
 
         function renderTopScorers() {
             renderTopAssists();
+            renderCards();
             [['official', 'topScorersContainer'], ['friendly', 'topFriendlyScorersContainer']].forEach(([type, cid]) => {
                 const container = document.getElementById(cid);
                 if (!container) return;
@@ -1650,7 +1744,7 @@
                         <div class="player-title-bar">
                             <div>
                                 <h3 style="color:var(--primary); font-size:1.25rem;">
-                                    ${player.name} <span style="font-size:0.9rem; color:var(--secondary);">#${player.number} (${player.position})</span>
+                                    ${player.name} <span style="font-size:0.9rem; color:var(--secondary);">#${player.number} (${player.position})</span> ${cardBadge(player)}
                                     ${isAdmin ? `<span style="font-size:0.8rem; color:var(--accent); font-weight:bold; margin-right:10px;">[كود: ${player.passCode}]</span>` : ''}
                                 </h3>
                             </div>
@@ -1868,12 +1962,14 @@
             { k: 'viewAllPlayers', l: 'عرض إحصائيات اللاعبين' },
             { k: 'viewTeamStats', l: 'عرض إحصائيات الفريق والهدافين' },
             { k: 'viewStaffRecords', l: 'عرض سجلات باقي الجهاز الفني (مثل الإصابات)' },
-            { k: 'editOwnRecords', l: 'إدخال وتعديل سجلاته الخاصة' }
+            { k: 'editOwnRecords', l: 'إدخال وتعديل سجلاته الخاصة' },
+            { k: 'manageCards', l: 'إدارة الكروت (إضافة الكروت الصفراء والحمراء)' }
         ];
         const ROLE_DEFAULTS = {
             manager: { title: 'مدير فني', perms: { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: true, editOwnRecords: false } },
             doctor:  { title: 'طبيب', perms: { viewAllPlayers: false, viewTeamStats: false, viewStaffRecords: false, editOwnRecords: true } },
             coach:   { title: 'مدرب', perms: { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: false, editOwnRecords: false } },
+            admin:   { title: 'إداري', perms: { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: false, editOwnRecords: false, manageCards: true } },
             other:   { title: 'عضو جهاز فني', perms: { viewAllPlayers: false, viewTeamStats: false, viewStaffRecords: false, editOwnRecords: true } }
         };
         const MANAGER_DEFAULT_PERMS = { viewAllPlayers: true, viewTeamStats: true, viewStaffRecords: true, addPlayerMatches: true, sendMessages: true };
@@ -1934,6 +2030,11 @@
                 (cs.records || []).forEach(r => {
                     if (!have.has(r.id) && !deletedStaffRecordIds.includes(r.id)) ls.records.push(r);
                 });
+                ls.cards = ls.cards || [];
+                const haveC = new Set(ls.cards.map(c => c.id));
+                (cs.cards || []).forEach(c => {
+                    if (!haveC.has(c.id) && !deletedStaffCardIds.includes(c.id)) ls.cards.push(c);
+                });
             });
         }
 
@@ -1945,6 +2046,7 @@
             show('teamAnalyticsCard', teamView);
             show('topScorersCard', teamView);
             show('topAssistsCard', teamView);
+            show('cardsCard', teamView);
             show('topFriendlyScorersCard', teamView);
             show('topFriendlyAssistsCard', teamView);
             show('staffMgmtSection', isAdmin);
@@ -2007,7 +2109,7 @@
             staffDatabase.push({
                 id: newId('st_'), name, role, title: title || def.title, passCode: pass,
                 permissions: Object.assign({}, def.perms),
-                fields: defaultFieldsForRole(role), records: []
+                fields: defaultFieldsForRole(role), records: [], cards: []
             });
             ['newStaffName', 'newStaffTitle', 'newStaffPass'].forEach(i => document.getElementById(i).value = '');
             renderStaffAdmin(); renderStaffRecords();
@@ -2093,7 +2195,7 @@
             let list = [];
             if (isAdmin) list = staffDatabase;
             else if (currentStaff || isManager) list = staffDatabase.filter(s => (currentStaff && s.id === currentStaff.id) || can('viewStaffRecords'));
-            if (!isAdmin) list = list.filter(s => (s.fields || []).length > 0);
+            list = list.filter(s => (s.fields || []).length > 0 || (isAdmin && !(s.permissions || {}).manageCards));
             if (!list.length) { card.classList.add('hidden'); box.innerHTML = ''; return; }
             card.classList.remove('hidden');
 
@@ -2187,6 +2289,7 @@
             const target = cloudStaff.find(x => x.id === currentStaff.id);
             if (!target) { alert('⚠️ حسابك غير موجود في الشيت، تواصل مع الكابتن.'); return; }
             target.records = JSON.parse(JSON.stringify(currentStaff.records || []));
+            target.cards = JSON.parse(JSON.stringify(currentStaff.cards || []));
             try {
                 await fetch(GOOGLE_SCRIPT_URL, {
                     method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
@@ -2203,7 +2306,7 @@
                 const chk = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
                 const j = await chk.json();
                 const me = (parseTeamPayload(j.teamData).staff || []).find(x => x.id === currentStaff.id);
-                ok = !!me && (me.records || []).length === (currentStaff.records || []).length;
+                ok = !!me && (me.records || []).length === (currentStaff.records || []).length && (me.cards || []).length === (currentStaff.cards || []).length;
             } catch (e) {}
             alert(ok ? '✅ تم الحفظ بنجاح.' : '⚠️ ما اتأكدتش إن البيانات وصلت للشيت، جرّب تاني.');
         }
