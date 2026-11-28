@@ -1082,7 +1082,7 @@
         }
 
         function updateTeamAnalyticsUI() {
-            let wins = 0, draws = 0, losses = 0, totalPasses = 0, totalGoals = 0, totalConceded = 0;
+            let wins = 0, draws = 0, losses = 0, totalPasses = 0, totalGoals = 0, totalConceded = 0; let officialCount = 0;
             const matchesList = document.getElementById('teamMatchesList');
             const friendlyList = document.getElementById('friendlyMatchesList');
             matchesList.innerHTML = '';
@@ -1091,12 +1091,16 @@
 
             teamOverallMatches.forEach((m, idx) => {
                 if (!m) return;
-                if (m.result === "فوز") wins++;
-                else if (m.result === "تعادل") draws++;
-                else if (m.result === "هزيمة") losses++;
-                totalPasses += parseInt(m.passes) || 0;
-                totalGoals += parseInt(m.goalsFor) || 0;
-                totalConceded += parseInt(m.goalsAgainst) || 0;
+                // المباريات الودية لا تُحسب في إجماليات الفريق
+                if (m.matchType !== 'friendly') {
+                    officialCount++;
+                    if (m.result === "فوز") wins++;
+                    else if (m.result === "تعادل") draws++;
+                    else if (m.result === "هزيمة") losses++;
+                    totalPasses += parseInt(m.passes) || 0;
+                    totalGoals += parseInt(m.goalsFor) || 0;
+                    totalConceded += parseInt(m.goalsAgainst) || 0;
+                }
 
                 const isFriendly = m.matchType === 'friendly';
                 if (isFriendly) friendlyCount++;
@@ -1134,7 +1138,7 @@
             if (!matchesList.innerHTML.trim()) matchesList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات رسمية.</p>';
             if (!friendlyCount) friendlyList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات ودية.</p>';
 
-            document.getElementById('teamTotalMatches').innerText = teamOverallMatches.length;
+            document.getElementById('teamTotalMatches').innerText = officialCount;
             document.getElementById('teamWins').innerText = wins;
             document.getElementById('teamDraws').innerText = draws;
             document.getElementById('teamLosses').innerText = losses;
