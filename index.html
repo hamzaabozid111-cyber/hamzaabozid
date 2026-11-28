@@ -165,6 +165,7 @@
 
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 999999; padding: 1rem; overflow-y: auto; }
         .modal-card { background: white; padding: 2rem; border-radius: 1rem; max-width: 720px; width: 100%; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); border-top: 6px solid var(--accent); max-height: 90vh; overflow-y: auto; text-align: right; }
+        .matches-split { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1rem; align-items:start; }
         .hidden { display: none !important; }
         .admin-only { display: none !important; }
         body.is-admin .admin-only { display: flex !important; }
@@ -234,12 +235,21 @@
                 <div class="team-stat-box"><div class="team-stat-label">الأهداف المستقبلة</div><div class="team-stat-val" style="color:var(--danger);" id="teamGoalsConceded">0</div></div>
             </div>
 
-            <div class="chart-box" style="width:100%; margin-top:1.5rem; background:#f8fafc; padding:1rem; border-radius:0.75rem; border:1px solid var(--border);">
-                <h4 style="margin-bottom:0.75rem; font-size:0.9rem; color:var(--primary); text-align:center;">المباريات العامة للفريق</h4>
-                <div style="text-align:center; margin-bottom:0.75rem;">
-                    <button id="adminAddTeamMatchBtn" onclick="openTeamMatchModal()" class="btn-add-match admin-only-inline" style="margin:0;">➕ إضافة مباراة عامة للفريق</button>
+            <div class="matches-split" style="margin-top:1.5rem;">
+                <div class="chart-box" style="background:#f8fafc; padding:1rem; border-radius:0.75rem; border:1px solid var(--border);">
+                    <h4 style="margin-bottom:0.75rem; font-size:0.9rem; color:var(--primary); text-align:center;">المباريات العامة للفريق (الرسمية)</h4>
+                    <div style="text-align:center; margin-bottom:0.75rem;">
+                        <button id="adminAddTeamMatchBtn" onclick="openTeamMatchModal()" class="btn-add-match admin-only-inline" style="margin:0;">➕ إضافة مباراة عامة للفريق</button>
+                    </div>
+                    <div id="teamMatchesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
                 </div>
-                <div id="teamMatchesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+                <div class="chart-box" style="background:#fffbeb; padding:1rem; border-radius:0.75rem; border:1px solid #fcd34d;">
+                    <h4 style="margin-bottom:0.75rem; font-size:0.9rem; color:#92400e; text-align:center;">🤝 المباريات الودية</h4>
+                    <div style="text-align:center; margin-bottom:0.75rem;">
+                        <button id="adminAddFriendlyMatchBtn" onclick="openTeamMatchModal(null, '', 'friendly')" class="btn-add-match admin-only-inline" style="margin:0; background:#d97706;">➕ إضافة مباراة ودية جديدة</button>
+                    </div>
+                    <div id="friendlyMatchesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+                </div>
             </div>
         </div>
 
@@ -907,7 +917,7 @@
             if (adminStatus) {
                 document.getElementById('adminPanel').classList.remove('hidden');
                 document.getElementById('addNewPlayerSection').classList.remove('hidden');
-                document.getElementById('adminAddTeamMatchBtn').classList.remove('hidden');
+                document.getElementById('adminAddTeamMatchBtn').classList.remove('hidden'); document.getElementById('adminAddFriendlyMatchBtn').classList.remove('hidden');
                 document.getElementById('adminFloatingBar').classList.remove('hidden');
                 document.getElementById('searchContainer').classList.remove('hidden');
                 document.getElementById('adminLogsBtn').classList.remove('hidden');
@@ -921,14 +931,14 @@
                 document.getElementById('adminLogsBtn').classList.add('hidden');
                 document.getElementById('adminPanel').classList.remove('hidden');
                 document.getElementById('addNewPlayerSection').classList.add('hidden');
-                document.getElementById('adminAddTeamMatchBtn').classList.add('hidden');
+                document.getElementById('adminAddTeamMatchBtn').classList.add('hidden'); document.getElementById('adminAddFriendlyMatchBtn').classList.add('hidden');
                 document.getElementById('adminFloatingBar').classList.add('hidden');
                 document.getElementById('searchContainer').classList.remove('hidden');
                 populateAdminSelect();
             } else {
                 document.getElementById('adminLogsBtn').classList.add('hidden');
                 document.getElementById('adminPanel').classList.add('hidden');
-                document.getElementById('adminAddTeamMatchBtn').classList.add('hidden');
+                document.getElementById('adminAddTeamMatchBtn').classList.add('hidden'); document.getElementById('adminAddFriendlyMatchBtn').classList.add('hidden');
                 document.getElementById('adminFloatingBar').classList.add('hidden');
                 document.getElementById('searchContainer').classList.add('hidden');
             }
@@ -1056,13 +1066,28 @@
         function matchTypeOf(name) {
             const n = String(name || '').trim();
             const tm = teamOverallMatches.find(x => x && String(x.matchName || '').trim() === n);
-            return tm && tm.matchType === 'friendly' ? 'friendly' : 'official';
+            if (!tm) return n ? 'friendly' : 'official';
+            return tm.matchType === 'friendly' ? 'friendly' : 'official';
+        }
+
+        // أسماء المباريات المكتوبة في كروت اللاعبين وغير مسجلة في المباريات العامة (بدون تكرار)
+        function detectedFriendlyNames() {
+            const registered = new Set(teamOverallMatches.filter(Boolean).map(m => String(m.matchName || '').trim()));
+            const seen = new Set(), out = [];
+            (playersFullDatabase || []).forEach(p => (p.matches || []).forEach(m => {
+                const n = String(m.matchName || '').trim();
+                if (n && !registered.has(n) && !seen.has(n)) { seen.add(n); out.push(n); }
+            }));
+            return out;
         }
 
         function updateTeamAnalyticsUI() {
             let wins = 0, draws = 0, losses = 0, totalPasses = 0, totalGoals = 0, totalConceded = 0;
             const matchesList = document.getElementById('teamMatchesList');
+            const friendlyList = document.getElementById('friendlyMatchesList');
             matchesList.innerHTML = '';
+            friendlyList.innerHTML = '';
+            let friendlyCount = 0;
 
             teamOverallMatches.forEach((m, idx) => {
                 if (!m) return;
@@ -1073,7 +1098,9 @@
                 totalGoals += parseInt(m.goalsFor) || 0;
                 totalConceded += parseInt(m.goalsAgainst) || 0;
 
-                matchesList.innerHTML += `
+                const isFriendly = m.matchType === 'friendly';
+                if (isFriendly) friendlyCount++;
+                (isFriendly ? friendlyList : matchesList).innerHTML += `
                     <div style="background:#ffffff; border:1px solid var(--border); border-radius:0.5rem; padding:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                         <div style="flex:1 1 200px; min-width:0;">
                             <strong>${m.matchName || 'مباراة بدون اسم'}</strong> <span style="font-size:0.72rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:${m.matchType === 'friendly' ? '#fef3c7' : '#dbeafe'}; color:${m.matchType === 'friendly' ? '#92400e' : '#1e3a8a'};">${m.matchType === 'friendly' ? 'ودية' : 'رسمية'}</span>
@@ -1089,6 +1116,24 @@
                 `;
             });
 
+            const detected = detectedFriendlyNames();
+            window._detectedFriendly = detected;
+            detected.forEach((n, i) => {
+                friendlyCount++;
+                friendlyList.innerHTML += `
+                    <div style="background:#ffffff; border:1px solid var(--border); border-radius:0.5rem; padding:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                        <div style="flex:1 1 200px; min-width:0;">
+                            <strong>${escapeHtml(n)}</strong> <span style="font-size:0.72rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:#fef3c7; color:#92400e;">ودية</span>
+                            <span style="font-size:0.8rem; color:var(--text-light); margin-right:10px;">(من كروت اللاعبين)</span>
+                        </div>
+                        <div class="admin-only" style="gap:0.5rem;">
+                            <button onclick="openTeamMatchModal(null, window._detectedFriendly[${i}], 'friendly')" class="btn-edit-match">إضافة النتيجة</button>
+                        </div>
+                    </div>`;
+            });
+            if (!matchesList.innerHTML.trim()) matchesList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات رسمية.</p>';
+            if (!friendlyCount) friendlyList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات ودية.</p>';
+
             document.getElementById('teamTotalMatches').innerText = teamOverallMatches.length;
             document.getElementById('teamWins').innerText = wins;
             document.getElementById('teamDraws').innerText = draws;
@@ -1098,7 +1143,7 @@
             document.getElementById('teamGoalsConceded').innerText = totalConceded;
         }
 
-        function openTeamMatchModal(matchId = null) {
+        function openTeamMatchModal(matchId = null, presetName = '', presetType = 'official') {
             document.getElementById('teamMatchModal').classList.remove('hidden');
             if (matchId) {
                 const m = teamOverallMatches.find(x => x.id === matchId);
@@ -1113,9 +1158,10 @@
             } else {
                 document.getElementById('teamModalTitle').innerText = 'إضافة مباراة جديدة للفريق';
                 document.getElementById('tm_id').value = '';
-                document.getElementById('tm_matchName').value = '';
+                document.getElementById('tm_matchName').value = presetName || '';
                 document.getElementById('tm_result').value = 'فوز';
-                document.getElementById('tm_type').value = 'official';
+                document.getElementById('tm_type').value = presetType === 'friendly' ? 'friendly' : 'official';
+                if (presetType === 'friendly') document.getElementById('teamModalTitle').innerText = 'إضافة مباراة ودية جديدة';
                 document.getElementById('tm_passes').value = '';
                 document.getElementById('tm_goalsFor').value = '';
                 document.getElementById('tm_goalsAgainst').value = '';
