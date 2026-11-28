@@ -231,6 +231,7 @@
                 <div class="team-stat-box"><div class="team-stat-label">هزيمة</div><div class="team-stat-val" style="color:var(--danger);" id="teamLosses">0</div></div>
                 <div class="team-stat-box"><div class="team-stat-label">إجمالي التمريرات</div><div class="team-stat-val" id="teamTotalPasses">0</div></div>
                 <div class="team-stat-box"><div class="team-stat-label">الأهداف المسجلة</div><div class="team-stat-val" style="color:var(--success);" id="teamTotalGoals">0</div></div>
+                <div class="team-stat-box"><div class="team-stat-label">الأهداف المستقبلة</div><div class="team-stat-val" style="color:var(--danger);" id="teamGoalsConceded">0</div></div>
             </div>
 
             <div class="chart-box" style="width:100%; margin-top:1.5rem; background:#f8fafc; padding:1rem; border-radius:0.75rem; border:1px solid var(--border);">
@@ -243,9 +244,29 @@
         </div>
 
         <!-- قسم أكثر اللاعبين تسجيلاً للأهداف -->
+        <div id="topListsWrap" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:0 1.5rem; align-items:start;">
         <div class="top-scorers-card" id="topScorersCard">
-            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🏆 قائمة هدافي الفريق (أكثر اللاعبين تسجيلاً للأهداف)</h3>
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🏆 هدافو المباريات الرسمية</h3>
             <div id="topScorersContainer"></div>
+        </div>
+
+        <!-- هدافو المباريات الودية -->
+        <div class="top-scorers-card" id="topFriendlyScorersCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🤝 هدافو المباريات الودية</h3>
+            <div id="topFriendlyScorersContainer"></div>
+        </div>
+
+        <!-- قائمة الأسيستات (التمريرات الحاسمة) -->
+        <div class="top-scorers-card" id="topAssistsCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🎯 أسيستات المباريات الرسمية</h3>
+            <div id="topAssistsContainer"></div>
+        </div>
+
+        <!-- أسيستات المباريات الودية -->
+        <div class="top-scorers-card" id="topFriendlyAssistsCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">🤝 أسيستات المباريات الودية</h3>
+            <div id="topFriendlyAssistsContainer"></div>
+        </div>
         </div>
 
         <!-- سجلات الجهاز الفني (إصابات وغيرها) -->
@@ -322,6 +343,7 @@
             <input type="hidden" id="tm_id">
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:1rem; margin-bottom:1rem;">
                 <div class="form-group"><label>اسم المباراة:</label><input type="text" id="tm_matchName" class="form-control" placeholder="شبان قنا ضد ..."></div>
+                <div class="form-group"><label>نوع المباراة:</label><select id="tm_type" class="form-control" style="letter-spacing:normal;"><option value="official">رسمية</option><option value="friendly">ودية</option></select></div>
                 <div class="form-group"><label>النتيجة:</label><select id="tm_result" class="form-control" style="letter-spacing:normal;"><option value="فوز">فوز</option><option value="تعادل">تعادل</option><option value="هزيمة">هزيمة</option></select></div>
                 <div class="form-group"><label>إجمالي التمريرات:</label><input type="number" id="tm_passes" class="form-control" placeholder="مثال: 150"></div>
                 <div class="form-group"><label>أهداف لنا:</label><input type="number" id="tm_goalsFor" class="form-control" placeholder="0"></div>
@@ -347,6 +369,7 @@
                     <input type="text" id="editor_matchName" class="form-control hidden" style="margin-top:0.5rem;" placeholder="اكتب اسم المباراة..."></div>
                 <div class="form-group"><label>دقائق اللعب:</label><input type="text" id="editor_minutes" class="form-control" placeholder="90"></div>
                 <div class="form-group"><label>الأهداف:</label><input type="number" id="editor_goals" class="form-control" placeholder="0"></div>
+                <div class="form-group"><label>الأسيستات:</label><input type="number" id="editor_assists" class="form-control" placeholder="0"></div>
                 <div class="form-group"><label>التقييم (من 10):</label><input type="text" id="editor_rating" class="form-control" placeholder="8.5"></div>
             </div>
 
@@ -965,28 +988,79 @@
             alert("✅ تم تعديل بيانات اللاعب بنجاح!");
         }
 
+        // نرفع الأسيستات من الإجراءات لخانة مستقلة (آمنة التكرار)
+        const ASSIST_LABEL_RE = /^(ال)?(اسيست|أسيست|إسيست|اسيستات|أسيستات|تمريرة حاسمة|تمريرات حاسمة|تمريرات حاسمه|تمريره حاسمه|تمريره حاسمة)$/;
+        function isAssistLabel(l) { return ASSIST_LABEL_RE.test(String(l || '').replace(/\s+/g, ' ').trim()); }
+        function migrateAssists() {
+            (playersFullDatabase || []).forEach(p => {
+                (p.matches || []).forEach(m => {
+                    if (Object.prototype.hasOwnProperty.call(m, 'assists')) return;
+                    let sum = 0;
+                    const rest = [];
+                    (m.stats || []).forEach(st => {
+                        if (isAssistLabel(st.label)) sum += parseInt(String(st.value).replace(/[^\d]/g, '')) || 0;
+                        else rest.push(st);
+                    });
+                    m.stats = rest;
+                    m.assists = sum > 0 ? String(sum) : '';
+                });
+            });
+        }
+
+        function renderTopAssists() {
+            migrateAssists();
+            [['official', 'topAssistsContainer'], ['friendly', 'topFriendlyAssistsContainer']].forEach(([type, cid]) => {
+                const container = document.getElementById(cid);
+                if (!container) return;
+                const list = playersFullDatabase.map(p => ({
+                    name: p.name, number: p.number,
+                    assists: (p.matches || []).reduce((sum, m) => matchTypeOf(m.matchName) === type ? sum + (parseInt(m.assists) || 0) : sum, 0)
+                })).filter(p => p.assists > 0).sort((a, b) => b.assists - a.assists);
+                if (!list.length) {
+                    container.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا توجد أسيستات مسجلة حتى الآن.</p>';
+                    return;
+                }
+                container.innerHTML = list.map((s, idx) => `
+                    <div class="scorer-item">
+                        <div class="scorer-name"><span style="color:var(--text-light); margin-left:8px;">${idx+1}.</span> ${escapeHtml(s.name)} <span style="font-size:0.8rem; color:var(--text-light);">#${escapeHtml(s.number)}</span></div>
+                        <div class="scorer-goals">${s.assists} 🎯</div>
+                    </div>
+                `).join('');
+            });
+        }
+
         function renderTopScorers() {
-            const container = document.getElementById('topScorersContainer');
-            let scorers = playersFullDatabase.map(p => {
-                let totalGoals = (p.matches || []).reduce((sum, m) => sum + (parseInt(m.goals) || 0), 0);
-                return { name: p.name, number: p.number, goals: totalGoals };
-            }).filter(p => p.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 5);
+            renderTopAssists();
+            [['official', 'topScorersContainer'], ['friendly', 'topFriendlyScorersContainer']].forEach(([type, cid]) => {
+                const container = document.getElementById(cid);
+                if (!container) return;
+                const scorers = playersFullDatabase.map(p => {
+                    const totalGoals = (p.matches || []).reduce((sum, m) => matchTypeOf(m.matchName) === type ? sum + (parseInt(m.goals) || 0) : sum, 0);
+                    return { name: p.name, number: p.number, goals: totalGoals };
+                }).filter(p => p.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 5);
 
-            if (scorers.length === 0) {
-                container.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا يوجد أهداف مسجلة حتى الآن.</p>';
-                return;
-            }
+                if (scorers.length === 0) {
+                    container.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا يوجد أهداف مسجلة حتى الآن.</p>';
+                    return;
+                }
+                container.innerHTML = scorers.map((s, idx) => `
+                    <div class="scorer-item">
+                        <div class="scorer-name"><span style="color:var(--text-light); margin-left:8px;">${idx+1}.</span> ${escapeHtml(s.name)} <span style="font-size:0.8rem; color:var(--text-light);">#${escapeHtml(s.number)}</span></div>
+                        <div class="scorer-goals">${s.goals} ⚽</div>
+                    </div>
+                `).join('');
+            });
+        }
 
-            container.innerHTML = scorers.map((s, idx) => `
-                <div class="scorer-item">
-                    <div class="scorer-name"><span style="color:var(--text-light); margin-left:8px;">${idx+1}.</span> ${s.name} <span style="font-size:0.8rem; color:var(--text-light);">#${s.number}</span></div>
-                    <div class="scorer-goals">${s.goals} ⚽</div>
-                </div>
-            `).join('');
+        // نوع المباراة (رسمية / ودية) حسب اختيارها في "المباريات العامة للفريق"
+        function matchTypeOf(name) {
+            const n = String(name || '').trim();
+            const tm = teamOverallMatches.find(x => x && String(x.matchName || '').trim() === n);
+            return tm && tm.matchType === 'friendly' ? 'friendly' : 'official';
         }
 
         function updateTeamAnalyticsUI() {
-            let wins = 0, draws = 0, losses = 0, totalPasses = 0, totalGoals = 0;
+            let wins = 0, draws = 0, losses = 0, totalPasses = 0, totalGoals = 0, totalConceded = 0;
             const matchesList = document.getElementById('teamMatchesList');
             matchesList.innerHTML = '';
 
@@ -997,11 +1071,12 @@
                 else if (m.result === "هزيمة") losses++;
                 totalPasses += parseInt(m.passes) || 0;
                 totalGoals += parseInt(m.goalsFor) || 0;
+                totalConceded += parseInt(m.goalsAgainst) || 0;
 
                 matchesList.innerHTML += `
                     <div style="background:#ffffff; border:1px solid var(--border); border-radius:0.5rem; padding:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                         <div style="flex:1 1 200px; min-width:0;">
-                            <strong>${m.matchName || 'مباراة بدون اسم'}</strong> 
+                            <strong>${m.matchName || 'مباراة بدون اسم'}</strong> <span style="font-size:0.72rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:${m.matchType === 'friendly' ? '#fef3c7' : '#dbeafe'}; color:${m.matchType === 'friendly' ? '#92400e' : '#1e3a8a'};">${m.matchType === 'friendly' ? 'ودية' : 'رسمية'}</span>
                             <span style="font-size:0.85rem; color:var(--text-light); margin-right:10px;">(النتيجة: ${m.goalsFor||0} - ${m.goalsAgainst||0}) [${m.result}]</span>
                         </div>
                         <div class="admin-only" style="gap:0.5rem;">
@@ -1020,6 +1095,7 @@
             document.getElementById('teamLosses').innerText = losses;
             document.getElementById('teamTotalPasses').innerText = totalPasses;
             document.getElementById('teamTotalGoals').innerText = totalGoals;
+            document.getElementById('teamGoalsConceded').innerText = totalConceded;
         }
 
         function openTeamMatchModal(matchId = null) {
@@ -1030,6 +1106,7 @@
                 document.getElementById('tm_id').value = m.id;
                 document.getElementById('tm_matchName').value = m.matchName || '';
                 document.getElementById('tm_result').value = ['فوز','تعادل','هزيمة'].includes(m.result) ? m.result : 'فوز';
+                document.getElementById('tm_type').value = m.matchType === 'friendly' ? 'friendly' : 'official';
                 document.getElementById('tm_passes').value = m.passes || '';
                 document.getElementById('tm_goalsFor').value = m.goalsFor || '';
                 document.getElementById('tm_goalsAgainst').value = m.goalsAgainst || '';
@@ -1038,6 +1115,7 @@
                 document.getElementById('tm_id').value = '';
                 document.getElementById('tm_matchName').value = '';
                 document.getElementById('tm_result').value = 'فوز';
+                document.getElementById('tm_type').value = 'official';
                 document.getElementById('tm_passes').value = '';
                 document.getElementById('tm_goalsFor').value = '';
                 document.getElementById('tm_goalsAgainst').value = '';
@@ -1052,6 +1130,7 @@
                 id: id || ('tm_' + Date.now()),
                 matchName: document.getElementById('tm_matchName').value,
                 result: document.getElementById('tm_result').value,
+                matchType: document.getElementById('tm_type').value,
                 passes: document.getElementById('tm_passes').value,
                 goalsFor: document.getElementById('tm_goalsFor').value,
                 goalsAgainst: document.getElementById('tm_goalsAgainst').value
@@ -1122,7 +1201,7 @@
             const cur = String(currentName || '').trim();
             if (cur && !names.includes(cur)) names.push(cur);
             sel.innerHTML = '<option value="">— اختر اسم المباراة —</option>' +
-                names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('') +
+                names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${matchTypeOf(n) === 'friendly' ? ' (ودية)' : ''}</option>`).join('') +
                 '<option value="__other__">✏️ مباراة أخرى (اكتب الاسم)</option>';
             sel.value = cur || '';
             input.value = cur;
@@ -1143,6 +1222,7 @@
             fillMatchNameOptions('');
             document.getElementById('editor_minutes').value = '';
             document.getElementById('editor_goals').value = '';
+            document.getElementById('editor_assists').value = '';
             document.getElementById('editor_rating').value = '';
             document.getElementById('editor_notes').value = '';
             renderDynamicStatsInput([{ label: "", value: "" }]);
@@ -1160,6 +1240,7 @@
             fillMatchNameOptions(match.matchName || '');
             document.getElementById('editor_minutes').value = match.minutes || '';
             document.getElementById('editor_goals').value = match.goals || '';
+            document.getElementById('editor_assists').value = match.assists || '';
             document.getElementById('editor_rating').value = match.rating || '';
             document.getElementById('editor_notes').value = match.notes || '';
 
@@ -1308,6 +1389,7 @@
             const special = [
                 { re: /^(ال)?دقائق(\s*اللعب)?$|^دقائق$/, id: 'editor_minutes', name: 'الدقائق' },
                 { re: /^(ال)?(أهداف|اهداف|هدف|أهداف مسجلة|اهداف مسجلة)$/, id: 'editor_goals', name: 'الأهداف' },
+                { re: ASSIST_LABEL_RE, id: 'editor_assists', name: 'الأسيستات' },
                 { re: /^(ال)?تقييم(\s*(اللاعب|الرقمي|الرقمى))?$/, id: 'editor_rating', name: 'التقييم' }
             ];
             let added = 0, updated = 0; const toBoxes = [];
@@ -1368,6 +1450,7 @@
                 matchName: document.getElementById('editor_matchName').value,
                 minutes: document.getElementById('editor_minutes').value,
                 goals: document.getElementById('editor_goals').value,
+                assists: document.getElementById('editor_assists').value,
                 rating: document.getElementById('editor_rating').value,
                 notes: document.getElementById('editor_notes').value,
                 stats: collectedStats
@@ -1505,6 +1588,7 @@
         }
 
         function displayPlayers(playersArray) {
+            migrateAssists();
             const container = document.getElementById('contentContainer');
             container.innerHTML = '';
             const canEdit = isAdmin;
@@ -1543,6 +1627,7 @@
                     let statsBoxesHTML = `
                         ${m.minutes ? `<div class="stat-box"><div class="stat-label">الدقائق</div><div class="stat-val">${m.minutes}</div></div>` : ''}
                         ${m.goals ? `<div class="stat-box"><div class="stat-label">الأهداف</div><div class="stat-val" style="color:var(--success);">${m.goals}</div></div>` : ''}
+                        ${m.assists ? `<div class="stat-box"><div class="stat-label">الأسيستات</div><div class="stat-val" style="color:var(--success);">${m.assists}</div></div>` : ''}
                         ${m.rating ? `<div class="stat-box"><div class="stat-label">التقييم</div><div class="stat-val" style="color:var(--accent);">${m.rating}</div></div>` : ''}
                     `;
                     
@@ -1557,7 +1642,7 @@
                     cardHTML += `
                         <div class="match-card">
                             <div>
-                                <div style="font-weight:800; color:var(--primary); margin-bottom:0.75rem; font-size:0.95rem;">${m.matchName || 'مباراة'}</div>
+                                <div style="font-weight:800; color:var(--primary); margin-bottom:0.75rem; font-size:0.95rem;">${m.matchName || 'مباراة'} ${matchTypeOf(m.matchName) === 'friendly' ? '<span style="font-size:0.7rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:#fef3c7; color:#92400e;">ودية</span>' : ''}</div>
                                 <div class="match-stats-grid">${statsBoxesHTML}</div>
                                 ${m.notes ? `<p style="font-size:0.8rem; color:var(--text-light); margin-top:0.5rem; line-height:1.4;"><strong>تحليل:</strong> ${m.notes}</p>` : ''}
                             </div>
@@ -1809,6 +1894,9 @@
             const teamView = isPlayerView || can('viewTeamStats');
             show('teamAnalyticsCard', teamView);
             show('topScorersCard', teamView);
+            show('topAssistsCard', teamView);
+            show('topFriendlyScorersCard', teamView);
+            show('topFriendlyAssistsCard', teamView);
             show('staffMgmtSection', isAdmin);
             if (currentStaff) {
                 show('adminPanel', false);
