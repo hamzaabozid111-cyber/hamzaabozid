@@ -165,6 +165,24 @@
 
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 999999; padding: 1rem; overflow-y: auto; }
         .modal-card { background: white; padding: 2rem; border-radius: 1rem; max-width: 720px; width: 100%; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); border-top: 6px solid var(--accent); max-height: 90vh; overflow-y: auto; text-align: right; }
+        .p-photo { border-radius:50%; object-fit:cover; object-position:top center; border:3px solid var(--accent); flex:none; vertical-align:middle; }
+        .sq-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:0.6rem; }
+        .sq { background:#fff; border:2px solid var(--border); border-radius:0.75rem; padding:0.6rem 0.4rem; min-height:130px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:0.3rem; cursor:pointer; font-family:inherit; color:inherit; min-width:0; overflow-wrap:anywhere; }
+        .sq:hover, .sq:focus-visible { border-color:var(--accent); box-shadow:0 6px 14px rgba(0,0,0,0.12); }
+        .sq-round { font-weight:900; color:var(--primary); font-size:0.95rem; }
+        .sq-name { font-size:0.75rem; font-weight:700; line-height:1.4; }
+        .sq-score { font-weight:900; font-size:1.05rem; }
+        .sq-win { border-bottom:6px solid #16a34a; } .sq-draw { border-bottom:6px solid #f59e0b; } .sq-loss { border-bottom:6px solid #dc2626; }
+        .view-toggle { display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap; margin-bottom:1rem; }
+        .view-toggle button { border:2px solid var(--secondary); background:#fff; color:var(--secondary); border-radius:2rem; padding:0.5rem 1.2rem; font-weight:800; cursor:pointer; font-family:inherit; }
+        .view-toggle button.on { background:var(--secondary); color:#fff; }
+        .league-wrap { overflow-x:auto; }
+        .league-table { width:100%; border-collapse:collapse; text-align:center; font-size:0.85rem; font-weight:700; }
+        .league-table th { background:#f1f5f9; color:var(--secondary); padding:0.5rem 0.3rem; white-space:nowrap; }
+        .league-table td { border-top:1px solid var(--border); padding:0.4rem 0.3rem; }
+        .league-table tr.us td { background:#fef3c7; }
+        .league-table input { width:3.2rem; text-align:center; border:1px solid var(--border); border-radius:0.3rem; padding:0.3rem; font-family:inherit; }
+        .league-table input.lg-name { width:9rem; text-align:right; }
         .matches-split { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1rem; align-items:start; }
         .hidden { display: none !important; }
         .admin-only { display: none !important; }
@@ -241,16 +259,22 @@
                     <div style="text-align:center; margin-bottom:0.75rem;">
                         <button id="adminAddTeamMatchBtn" onclick="openTeamMatchModal()" class="btn-add-match admin-only-inline" style="margin:0;">➕ إضافة مباراة عامة للفريق</button>
                     </div>
-                    <div id="teamMatchesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+                    <div id="teamMatchesList" class="sq-grid"></div>
                 </div>
                 <div class="chart-box" style="background:#fffbeb; padding:1rem; border-radius:0.75rem; border:1px solid #fcd34d;">
                     <h4 style="margin-bottom:0.75rem; font-size:0.9rem; color:#92400e; text-align:center;">🤝 المباريات الودية</h4>
                     <div style="text-align:center; margin-bottom:0.75rem;">
                         <button id="adminAddFriendlyMatchBtn" onclick="openTeamMatchModal(null, '', 'friendly')" class="btn-add-match admin-only-inline" style="margin:0; background:#d97706;">➕ إضافة مباراة ودية جديدة</button>
                     </div>
-                    <div id="friendlyMatchesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+                    <div id="friendlyMatchesList" class="sq-grid"></div>
                 </div>
             </div>
+        </div>
+
+        <!-- جدول ترتيب الدوري -->
+        <div class="top-scorers-card" id="leagueCard">
+            <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">📊 جدول الترتيب</h3>
+            <div id="leagueContainer"></div>
         </div>
 
         <!-- قسم أكثر اللاعبين تسجيلاً للأهداف -->
@@ -353,11 +377,19 @@
     </div>
 
     <!-- نافذة إضافة وتعديل مباراة الفريق العامة -->
+    <div id="matchViewModal" class="modal-overlay hidden" onclick="if(event.target===this) closeMatchView()">
+        <div class="modal-card">
+            <div id="matchViewBody"></div>
+            <div style="text-align:center; margin-top:1rem;"><button onclick="closeMatchView()" class="btn" style="background:var(--danger); width:auto; padding:0.6rem 2rem;">إغلاق</button></div>
+        </div>
+    </div>
+
     <div id="teamMatchModal" class="modal-overlay hidden">
         <div class="modal-card">
             <h3 id="teamModalTitle" style="color:var(--primary); margin-bottom:1rem; border-bottom:2px solid var(--accent); padding-bottom:0.5rem;">تعديل مباراة الفريق</h3>
             <input type="hidden" id="tm_id">
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:1rem; margin-bottom:1rem;">
+                <div class="form-group"><label>الجولة (رقم أو اسم، سيبها فاضية للترقيم التلقائي):</label><input type="text" id="tm_round" class="form-control" style="letter-spacing:normal; text-align:right;" placeholder="مثال: 4 أو نصف النهائي"></div>
                 <div class="form-group"><label>اسم المباراة:</label><input type="text" id="tm_matchName" class="form-control" placeholder="شبان قنا ضد ..."></div>
                 <div class="form-group"><label>نوع المباراة:</label><select id="tm_type" class="form-control" style="letter-spacing:normal;"><option value="official">رسمية</option><option value="friendly">ودية</option></select></div>
                 <div class="form-group"><label>النتيجة:</label><select id="tm_result" class="form-control" style="letter-spacing:normal;"><option value="فوز">فوز</option><option value="تعادل">تعادل</option><option value="هزيمة">هزيمة</option></select></div>
@@ -423,6 +455,7 @@
             <div class="form-group"><label>اسم اللاعب:</label><input type="text" id="edit_prof_name" class="form-control" style="text-align:right;"></div>
             <div class="form-group"><label>رقم القميص:</label><input type="number" id="edit_prof_number" class="form-control"></div>
             <div class="form-group"><label>المركز:</label><input type="text" id="edit_prof_position" class="form-control" style="text-align:right;"></div>
+            <div class="form-group"><label>رابط صورة اللاعب (اختياري):</label><input type="url" id="edit_prof_photo" class="form-control" dir="ltr" style="letter-spacing:normal;" placeholder="https://..."></div>
             <div class="form-group"><label>كود المرور (الباسورد):</label><input type="text" id="edit_prof_passcode" class="form-control"></div>
             <div style="display:flex; gap:1rem; justify-content:center; margin-top:1.5rem;">
                 <button onclick="savePlayerProfileEdit()" class="btn" style="background:var(--success); width:auto; padding:0.6rem 2rem;">💾 حفظ التعديلات</button>
@@ -496,189 +529,42 @@
     <script>
         let chartsMap = {};
         
-        // رابط سكريبت جوجل الجديد الخاص بسجل الدخول والإشعارات (بعد النشر، الصقه هنا بين علامتي التنصيص)
-        const EXTRA_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyQx_G6q7uAdUxSInYzK-YgfC6P4p3QzOnBRC-q43Rs7OnOojKI0GzHnUFiDOkEVIdB/exec";
+        // الصق هنا رابط السيرفر الجديد (Web app URL) بين علامتي التنصيص
+        const API_URL = "https://script.google.com/macros/s/AKfycbwZ-u0txh95Tqz86_OXxjCEfQ2JC9AykgF2ktEzi0TGxA36W_dn_0ouU5j5Ucc_qEqAXA/exec";
+        let sessionToken = null;
+        // نمسح أي بيانات قديمة كانت متخزنة في المتصفح
+        try { ['hz_players_db', 'hz_team_matches', 'hz_staff', 'hz_extra'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
 
-        // السكريبت الجديد بقى هو المسؤول عن حفظ البيانات (بتقسيم البيانات على عدة خلايا) + السجل + الإشعارات
-        const GOOGLE_SCRIPT_URL = EXTRA_SCRIPT_URL;
-        // السكريبت القديم: بنقرأ منه مرة واحدة بس لو السكريبت الجديد لسه فاضي
-        const OLD_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNgoAiofKBsUFuHP0OEFUr20B1nrCzN9mnUXkAvvTiaiGnIbHChZ7ap3WEB6JtDY80/exec"; 
+        async function postApi(body) {
+            // text/plain عشان جوجل يقبل الطلب ونقدر نقرا الرد
+            const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), cache: 'no-store' });
+            return res.json();
+        }
+        const API_ERRORS = { bad_code: 'كلمة المرور غير صحيحة، يرجى إعادة المحاولة.', locked: 'محاولات غلط كتير. استنى ساعة وجرب تاني.', not_setup: 'السيرفر لسه ما اتجهزش (setup).', forbidden: 'مفيش صلاحية للعملية دي.', bad_data: 'البيانات ناقصة، ما اتحفظتش.', no_push_key: 'مفتاح الإشعارات ONESIGNAL_KEY مش متسجل في السيرفر.', push_failed: 'خدمة الإشعارات رفضت الطلب، راجع المفتاح.' };
+        function apiErrorText(code) { return API_ERRORS[code] || 'حصلت مشكلة في السيرفر، جرب تاني.'; }
 
-        const initialTeamMatches = [
-            { id: "tm_1", matchName: "شبان قنا ضد المدينة المنورة", result: "تعادل", passes: 218, goalsFor: 1, goalsAgainst: 1 },
-            { id: "tm_2", matchName: "أسوان ضد شبان قنا", result: "هزيمة", passes: 195, goalsFor: 0, goalsAgainst: 2 },
-            { id: "tm_3", matchName: "شبان قنا ضد المعنا", result: "فوز", passes: 310, goalsFor: 3, goalsAgainst: 0 }
-        ];
-
-        // قاعدة البيانات المطابقة حصرياً وبالتفصيل الممل لملف الـ PDF للمباريات الثلاث
-        const initialPlayers = [
-            { 
-                id: 1, name: "فهد منصور", number: 4, position: "مدافع", passCode: "392158", message: "", 
-                matches: [
-                    { id: "m_1", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "9.0", notes: "أداء دفاعي صلب وممتاز، أظهر تفوقا كبيرا ومسيطرا في الثنائيات الهوائية وقدرة عالية على تشتيت الكرة وإبعاد الخطورة.", stats: [{ label: "تشتيت الكرة", value: "15" }, { label: "كرات هوائية مكسوبة", value: "20" }, { label: "إبعاد خطورة", value: "8" }, { label: "فقدان الكرة", value: "1" }] },
-                    { id: "m_2", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "7.5", notes: "قلب دفاع مميز في التمرير الطويل وأبعد كرات وتحصل على أخطاء وقدم أداء دفاعيا جيداً.", stats: [{ label: "تمريرات طويلة", value: "12" }, { label: "تمريرات قصيرة", value: "8" }, { label: "كرات هوائية مكسوبة", value: "6" }, { label: "كرات ثابتة", value: "5" }, { label: "أخطاء مكتسبة", value: "4" }, { label: "إبعاد من المنطقة", value: "3" }, { label: "تشتيت الكرة", value: "2" }, { label: "استرجاع الكرة", value: "2" }, { label: "تبديل خروج", value: "1" }] }
-                ] 
-            },
-            { 
-                id: 2, name: "أحمد سمير", number: 10, position: "خط وسط / دفاع", passCode: "841923", message: "", 
-                matches: [
-                    { id: "m_4", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 1, rating: "8.5", notes: "أداء شامل ومؤثر، ساهم هجومياً بتسجيل هدف وتواجد بقوة في بناء اللعب مع مساندة دفاعية جيدة.", stats: [{ label: "تمريرات قصيرة", value: "10" }, { label: "تمريرات طويلة", value: "3" }, { label: "تشتيت الكرة", value: "8" }, { label: "كرات هوائية مكسوبة", value: "8" }, { label: "أهداف", value: "1" }] },
-                    { id: "m_5", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "6.5", notes: "قلب دفاع قوي بـ 9 تشتيتات و3 إبعادات وتمرير طويل وتفوق هوائي، لكن ارتكابه لخطأ ضربة جزاء يقلل تقييمه.", stats: [{ label: "تشتيت الكرة", value: "9" }, { label: "تمريرات قصيرة", value: "14" }, { label: "تمريرات طويلة", value: "11" }, { label: "كرات هوائية مكسوبة", value: "4" }, { label: "كرات ثابتة", value: "4" }, { label: "إبعاد من المنطقة", value: "3" }, { label: "استرجاع الكرة", value: "3" }, { label: "فقدان الكرة", value: "3" }, { label: "خطأ ضربة جزاء", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }] },
-                    { id: "m_6", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.5", notes: "صخرة الدفاع في الشوط الذي شارك فيه تميز بدقة تمريراته الطويلة والقصيرة وبناء اللعب من الخلف بثبات.", stats: [{ label: "تمريرات قصيرة", value: "20" }, { label: "تمريرات طويلة", value: "8" }, { label: "تشتيت الكرة", value: "1" }, { label: "كرة عكسية", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }, { label: "فقدان الكرة", value: "1" }, { label: "كرات ثابتة", value: "3" }] }
-                ] 
-            },
-            { 
-                id: 3, name: "أحمد أسعد", number: 21, position: "وسط محوري / ظهير", passCode: "715392", message: "", 
-                matches: [
-                    { id: "m_7", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "8.5", notes: "محطة لعب حيوية جدا ومفتاح مهم للفريق صنع هدفا وشارك بفعالية في التمرير وتنفيذ رميات التماس مع أداء دفاعي قوي.", stats: [{ label: "تمريرات قصيرة", value: "13" }, { label: "رميات تماس", value: "13" }, { label: "تشتيت الكرة", value: "9" }, { label: "استرجاع الكرة", value: "4" }] },
-                    { id: "m_8", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "8.5", notes: "ظهير متألق نفذ 20 رمية تماس وقدم تمريرات عديدة وأدى دوره الدفاعي بامتياز.", stats: [{ label: "رميات تماس", value: "20" }, { label: "تمريرات قصيرة", value: "17" }, { label: "تمريرات طويلة", value: "7" }, { label: "تشتيت الكرة", value: "4" }, { label: "ركونيات", value: "4" }, { label: "كرات هوائية مكسوبة", value: "4" }, { label: "استرجاع الكرة", value: "3" }, { label: "عرضيات", value: "3" }, { label: "كرات ثابتة", value: "2" }, { label: "خطأ مكتسب", value: "1" }, { label: "تسديد على المرمى", value: "1" }] },
-                    { id: "m_9", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.5", notes: "أداء متوازن ومقبول دفاعيا وهجوميا خلال الـ 45 دقيقة المخصصة له.", stats: [{ label: "تمريرات قصيرة", value: "14" }, { label: "عرضيات", value: "1" }, { label: "تشتيت الكرة", value: "1" }, { label: "كرة عكسية", value: "1" }, { label: "كرات هوائية مكسوبة", value: "2" }, { label: "فقدان الكرة", value: "1" }, { label: "خطأ مكتسب", value: "1" }] }
-                ] 
-            },
-            { 
-                id: 4, name: "أحمد صلاح", number: 1, position: "حارس مرمى", passCode: "112233", message: "", 
-                matches: [
-                    { id: "m_10", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "8.0", notes: "تميز بدور الحارس الليبرو بالخروج 8 مرات وبناء اللعب الطويل وتعامله الجيد مع العرضيات.", stats: [{ label: "تمريرات طويلة", value: "22" }, { label: "الخروج من المرمى", value: "8" }, { label: "إبعاد كرتين", value: "2" }, { label: "مسك كرات", value: "6" }] },
-                    { id: "m_11", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "8.0", notes: "حارس جيد جدا قام بتصديين وخرج من المرمى 5 مرات وساهم بفعالية في بناء اللعب.", stats: [{ label: "تمريرات قصيرة", value: "9" }, { label: "تمريرات طويلة", value: "7" }, { label: "الخروج من المرمى", value: "5" }, { label: "كرات ثابتة", value: "4" }, { label: "تصديات", value: "2" }, { label: "كرات ممسوكة", value: "1" }, { label: "خطأ مكتسب", value: "1" }] },
-                    { id: "m_12", matchName: "شبان قنا ضد المعنا", minutes: "30", goals: 0, rating: "6.0", notes: "أداء هادئ وتأمين المرمى في النصف ساعة التي شارك فيها مع تسليم الكرات للزملاء.", stats: [{ label: "تمريرات قصيرة", value: "5" }, { label: "عرضيات", value: "0" }, { label: "كرات ممسوكة", value: "1" }] }
-                ] 
-            },
-            { 
-                id: 5, name: "أحمد الليثي", number: 24, position: "وسط / دفاع", passCode: "445566", message: "", 
-                matches: [
-                    { id: "m_13", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "8.0", notes: "توازن رائع بين الدفاع والوسط وتفوق واضح في الكرات الهوائية ودقة في التمرير.", stats: [{ label: "كرات هوائية مكسوبة", value: "15" }, { label: "تمريرات قصيرة", value: "13" }, { label: "تدخلات ناجحة", value: "2" }, { label: "فقدان الكرة", value: "2" }] },
-                    { id: "m_14", matchName: "أسوان ضد شبان قنا", minutes: "70", goals: 0, rating: "7.0", notes: "حاول المساهمة بـ 11 تمريرة قصيرة وعرضيتين وكسب 3 أخطاء وتم استبداله.", stats: [{ label: "تمريرات قصيرة", value: "11" }, { label: "أخطاء مكتسبة", value: "3" }, { label: "كرات هوائية مكسوبة", value: "2" }, { label: "عرضيات", value: "2" }, { label: "مراوغات ناجحة", value: "1" }, { label: "فقدان الكرة", value: "1" }, { label: "أخطاء مرتكبة", value: "1" }, { label: "تشتيت الكرة", value: "1" }, { label: "تسديد على المرمى", value: "1" }, { label: "استرجاع الكرة", value: "1" }, { label: "تبديل خروج", value: "1" }] },
-                    { id: "m_15", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.5", notes: "حضور جيد وتمريرات منتظمة في الرواق الخاص به طوال فترة تواجده.", stats: [{ label: "تمريرات قصيرة", value: "15" }, { label: "تمريرات طويلة", value: "2" }, { label: "كرات هوائية مكسوبة", value: "2" }, { label: "إبعاد الكرات", value: "1" }, { label: "فقدان الكرة", value: "1" }, { label: "رمية تماس", value: "1" }, { label: "خطأ مكتسب", value: "1" }] }
-                ] 
-            },
-            { 
-                id: 6, name: "علي محسن", number: 19, position: "ظهير جناح", passCode: "778899", message: "", 
-                matches: [
-                    { id: "m_16", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "8.0", notes: "ظهير جناح حركي ساهم بصناعة هدف ولعب 3 عرضيات ورميات تماس ومساندة دفاعية.", stats: [{ label: "رميات تماس", value: "16" }, { label: "كرات هوائية مكسوبة", value: "8" }, { label: "تشتيت الكرة", value: "6" }, { label: "عرضيات", value: "3" }, { label: "فقدان الكرة", value: "1" }] },
-                    { id: "m_17", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "8.0", notes: "ظهير فعال بـ 16 تمريرة قصيرة و4 طويلة ودفاع جيد بـ 5 كرات هوائية و3 تشتيتات.", stats: [{ label: "تمريرات قصيرة", value: "16" }, { label: "رميات تماس", value: "7" }, { label: "استرجاع الكرة", value: "5" }, { label: "كرات هوائية مكسوبة", value: "5" }, { label: "تمريرات طويلة", value: "4" }, { label: "تشتيت الكرة", value: "3" }, { label: "عرضيات", value: "3" }, { label: "إبعاد من المنطقة", value: "1" }, { label: "فقدان الكرة", value: "1" }] },
-                    { id: "m_18", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.5", notes: "نشاط لا يتوقف ومعدل تمريرات قصير قياسي في 45 دقيقة وصناعة هدف مع مساندة دفاعية.", stats: [{ label: "تمريرات قصيرة", value: "34" }, { label: "عرضيات", value: "2" }, { label: "اسيست", value: "1" }, { label: "تشتيت الكرة", value: "1" }, { label: "كرات هوائية مكسوبة", value: "5" }, { label: "فقدان الكرة", value: "2" }, { label: "رميات تماس", value: "8" }] }
-                ] 
-            },
-            { 
-                id: 7, name: "مؤمن طاهر", number: 17, position: "خط وسط", passCode: "554433", message: "", 
-                matches: [
-                    { id: "m_19", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 1, rating: "8.0", notes: "أداء إيجابي تكلل بتسجيل هدف ونشط في استلام وتسليم الكرة وممتاز في الكرات الهوائية.", stats: [{ label: "تسيجل هدف", value: "1" }, { label: "تمريرات قصيرة", value: "12" }, { label: "كرات هوائية مكسوبة", value: "12" }, { label: "استرجاع الكرة", value: "4" }, { label: "فقدان الكرة", value: "4" }] },
-                    { id: "m_20", matchName: "أسوان ضد شبان قنا", minutes: "70", goals: 0, rating: "8.0", notes: "أداء ممتاز في وسط الملعب ودقة تمرير ونجاح في استرجاع الكرة قبل استبداله.", stats: [{ label: "تمريرات قصيرة", value: "16" }, { label: "استرجاع الكرة", value: "5" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "تمريرات طويلة", value: "1" }, { label: "تشتيت الكرة", value: "1" }, { label: "أخطاء مرتكبة", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "فقدان الكرة", value: "1" }, { label: "كرات ثابتة", value: "1" }, { label: "تبديل خروج", value: "1" }] },
-                    { id: "m_21", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.0", notes: "ركيزة أساسية في وسط الملعب بدقة تمرير قصيرة عالية جدا والتحكم في رتم اللعب.", stats: [{ label: "تمريرات قصيرة", value: "30" }, { label: "كرة عكسية", value: "1" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "استرجاع الكرة", value: "1" }, { label: "خطأ مكتسب", value: "1" }, { label: "كرات ثابتة", value: "2" }] }
-                ] 
-            },
-            { 
-                id: 8, name: "عمر جمال", number: 10, position: "لاعب محوري", passCode: "223344", message: "", 
-                matches: [
-                    { id: "m_22", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "6.5", notes: "محوري يستلم الكرة كثيرا ونجح في استرجاعها لكن معدل فقدانه للكرة مرتفع نسبيا.", stats: [{ label: "تمريرات قصيرة", value: "18" }, { label: "استرجاع الكرة", value: "4" }, { label: "فقدان الكرة", value: "6" }] },
-                    { id: "m_23", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "7.5", notes: "نشط في وسط الملعب بتمريراته الكثيرة وكسب الأخطاء واسترجع الكرة لكن فقدها كثيرا.", stats: [{ label: "تمريرات قصيرة", value: "21" }, { label: "فقدان الكرة", value: "7" }, { label: "أخطاء مكتسبة", value: "5" }, { label: "استرجاع الكرة", value: "4" }, { label: "كرات ثابتة", value: "3" }, { label: "ركونيات", value: "2" }, { label: "عرضيات", value: "2" }, { label: "تمريرات طويلة", value: "2" }, { label: "إبعاد من المنطقة", value: "1" }, { label: "رمية تماس", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }, { label: "تشتيت الكرة", value: "1" }] },
-                    { id: "m_24", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.0", notes: "حيوية واضحة في ربط الخطوط وتقديم 25 تمريرة ناجحة في 45 دقيقة وتنظيم إيقاع الفريق.", stats: [{ label: "تمريرات قصيرة", value: "25" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "تسديد على المرمى", value: "1" }, { label: "كرات هوائية مكسوبة", value: "2" }, { label: "فقدان الكرة", value: "3" }, { label: "استرجاع الكرة", value: "1" }, { label: "كرات ثابتة", value: "4" }] }
-                ] 
-            },
-            { 
-                id: 9, name: "عبدالناصر", number: 9, position: "هجوم / جناح", passCode: "998877", message: "", 
-                matches: [
-                    { id: "m_25", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "6.0", notes: "نشط في التمرير القصير وعرضيات وتسديد وسدد على المرمى لكن عانى من فقد الكرة بمعدل مرتفع.", stats: [{ label: "تمريرات قصيرة", value: "11" }, { label: "عرضيات", value: "3" }, { label: "تسديد على المرمى", value: "1" }, { label: "فقدان الكرة", value: "6" }] },
-                    { id: "m_26", matchName: "أسوان ضد شبان قنا", minutes: "90", goals: 0, rating: "6.5", notes: "نشاط هجومي ملحوظ عبر عرضيات وتسديدات، لكن عانى من فقدان الكرة وتمريرات قليلة.", stats: [{ label: "عرضيات", value: "4" }, { label: "تسديد خارج المرمى", value: "2" }, { label: "فقدان الكرة", value: "4" }, { label: "أخطاء مكتسبة", value: "3" }, { label: "مراوغات ناجحة", value: "1" }, { label: "تسديد على المرمى", value: "1" }, { label: "أخطاء مرتكبة", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }, { label: "تمريرات قصيرة", value: "7" }] },
-                    { id: "m_27", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 2, rating: "8.0", notes: "فعالية هجومية خارقة بتسجيل هدفين وتشكل خطورة دائمة رغم كثرة فقدان الكرة تحت الضغط.", stats: [{ label: "أهداف", value: "2" }, { label: "تسديد على المرمى", value: "3" }, { label: "تمريرات قصيرة", value: "12" }, { label: "عرضيات", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "استرجاع الكرة", value: "2" }, { label: "فقدان الكرة", value: "6" }, { label: "أخطاء مكتسبة", value: "1" }] }
-                ] 
-            },
-            { 
-                id: 10, name: "كريم عادل", number: 20, position: "مدافع / وسط", passCode: "113355", message: "", 
-                matches: [
-                    { id: "m_28", matchName: "شبان قنا ضد المدينة المنورة", minutes: "30", goals: 0, rating: "7.0", notes: "بديل قدم إضافة دفاعية جيدة بعد دخوله بكسب كرات هوائية وإبعاد كرات.", stats: [{ label: "كرات هوائية مكسوبة", value: "3" }, { label: "إبعاد من المنطقة", value: "2" }] },
-                    { id: "m_29", matchName: "أسوان ضد شبان قنا", minutes: "30", goals: 0, rating: "6.5", notes: "بديل ساهم في خط الدفاع والوسط بـ 6 تمريرات قصيرة و3 طويلة وكسب كرة هوائية وأبعد كرة.", stats: [{ label: "تمريرات قصيرة", value: "6" }, { label: "تمريرات طويلة", value: "3" }, { label: "تبديل دخول", value: "1" }, { label: "إبعاد من المنطقة", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }, { label: "خطأ مكتسب", value: "1" }, { label: "تشتيت الكرة", value: "1" }, { label: "استرجاع الكرة", value: "1" }, { label: "كرات ثابتة", value: "1" }] },
-                    { id: "m_30", matchName: "شبان قنا ضد المعنا", minutes: "90", goals: 0, rating: "7.0", notes: "مجهود بدني كبير ومستمر طوال الـ 90 دقيقة وتحكم ممتاز في وسط الملعب وإمداد بالتمريرات.", stats: [{ label: "تمريرات قصيرة", value: "59" }, { label: "تمريرات طويلة", value: "8" }, { label: "تشتيت الكرة", value: "10" }, { label: "كرات هوائية مكسوبة", value: "6" }, { label: "إبعاد من المنطقة", value: "2" }, { label: "استرجاع الكرة", value: "2" }, { label: "كرات ثابتة", value: "5" }, { label: "أخطاء مكتسبة", value: "3" }, { label: "كرة عكسية", value: "1" }, { label: "رمية تماس", value: "3" }] }
-                ] 
-            },
-            {
-                id: 11, name: "عمار", number: 11, position: "هجوم / وسط", passCode: "667788", message: "",
-                matches: [
-                    { id: "m_31", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.5", notes: "استغلال مثالي للوقت بصناعة هدفين وتفوق هائل في الصراعات الهوائية وتمريرات طويلة مؤثرة.", stats: [{ label: "تمريرات قصيرة", value: "18" }, { label: "تمريرات طويلة", value: "8" }, { label: "تشتيت الكرة", value: "2" }, { label: "كرات هوائية مكسوبة", value: "8" }, { label: "فقدان الكرة", value: "1" }, { label: "رمية تماس", value: "7" }, { label: "اسيست", value: "2" }] }
-                ]
-            },
-            {
-                id: 12, name: "إسلام", number: 12, position: "خط وسط", passCode: "334455", message: "",
-                matches: [
-                    { id: "m_32", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.5", notes: "مجهود بدني وافر في افتكاك الكرات والالتحامات الهوائية وسط الملعب.", stats: [{ label: "تمريرات قصيرة", value: "17" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "تسديد على المرمى", value: "1" }, { label: "كرات هوائية مكسوبة", value: "4" }, { label: "فقدان الكرة", value: "3" }, { label: "استرجاع الكرة", value: "3" }] }
-                ]
-            },
-            {
-                id: 13, name: "جونيور", number: 13, position: "خط وسط", passCode: "221100", message: "",
-                matches: [
-                    { id: "m_33", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.5", notes: "رقم قياسي مميز جدا في عدد التمريرات والمراوغات خلال 45 دقيقة وتأثير كبير في الخروج بالكرة.", stats: [{ label: "تمريرات قصيرة", value: "49" }, { label: "تمريرات طويلة", value: "9" }, { label: "مراوغات ناجحة", value: "4" }, { label: "تشتيت الكرة", value: "0" }, { label: "كرات هوائية مكسوبة", value: "4" }, { label: "إبعاد الكرات", value: "3" }, { label: "كرات ثابتة", value: "2" }, { label: "رمية تماس", value: "1" }] }
-                ]
-            },
-            {
-                id: 14, name: "حموكشة", number: 22, position: "حارس مرمى", passCode: "990011", message: "",
-                matches: [
-                    { id: "m_34", matchName: "شبان قنا ضد المعنا", minutes: "30", goals: 0, rating: "7.0", notes: "كفاءة عالية جدا في الـ 30 دقيقة بالتعامل مع الكرات الثابتة والتصديات والإمساك بالكرة.", stats: [{ label: "تمريرات قصيرة", value: "10" }, { label: "تمريرات طويلة", value: "3" }, { label: "تشتيت الكرة", value: "1" }, { label: "كرات ممسوكة", value: "3" }, { label: "تصديات", value: "2" }] }
-                ]
-            },
-            {
-                id: 15, name: "محمد الحضري", number: 33, position: "حارس مرمى", passCode: "443322", message: "",
-                matches: [
-                    { id: "m_35", matchName: "شبان قنا ضد المعنا", minutes: "30", goals: 0, rating: "7.0", notes: "حضور ذهني جيد وتصديات ناجحة في فترته القصيرة لحراسة العرين.", stats: [{ label: "تمريرات قصيرة", value: "10" }, { label: "تمريرات طويلة", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "كرات ممسوكة", value: "1" }, { label: "تصديات", value: "2" }] }
-                ]
-            },
-            {
-                id: 16, name: "رضوان علي", number: 14, position: "دفاع / بديل", passCode: "556677", message: "",
-                matches: [
-                    { id: "m_36", matchName: "شبان قنا ضد المدينة المنورة", minutes: "30", goals: 0, rating: "7.0", notes: "تواجد دفاعي سريع بتشتيت الكرة وكسب كرات هوائية.", stats: [{ label: "تشتيت الكرة", value: "3" }, { label: "كرات هوائية مكسوبة", value: "2" }] },
-                    { id: "m_37", matchName: "أسوان ضد شبان قنا", minutes: "30", goals: 0, rating: "6.0", notes: "بديل قدم 5 تمريرات واسترجع كرة وكسب كرة هوائية يتيمة.", stats: [{ label: "تمريرات قصيرة", value: "5" }, { label: "تبديل دخول", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }, { label: "تمريرات طويلة", value: "1" }, { label: "استرجاع الكرة", value: "1" }] },
-                    { id: "m_38", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.0", notes: "أداء هادئ ومؤدي للواجبات الأساسية في قطع الكرات والتسليم والتسلم.", stats: [{ label: "تمريرات قصيرة", value: "11" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "فقدان الكرة", value: "1" }, { label: "رمية تماس", value: "1" }, { label: "خطأ مكتسب", value: "1" }] }
-                ]
-            },
-            {
-                id: 17, name: "مروان نورالدين", number: 18, position: "وسط / بديل", passCode: "889900", message: "",
-                matches: [
-                    { id: "m_39", matchName: "شبان قنا ضد المدينة المنورة", minutes: "30", goals: 0, rating: "7.0", notes: "ساهم في تنشيط الفريق باسترجاع الكرة مرتين ولعب تمريرتين قصيرتين وعرضية واحدة.", stats: [{ label: "استرجاع الكرة", value: "2" }, { label: "تمريرات قصيرة", value: "2" }, { label: "عرضيات", value: "1" }] }
-                ]
-            },
-            {
-                id: 18, name: "مصطفي متولي", number: 11, position: "هجوم / بديل", passCode: "110022", message: "",
-                matches: [
-                    { id: "m_40", matchName: "شبان قنا ضد المدينة المنورة", minutes: "30", goals: 0, rating: "5.5", notes: "كسب كرات هوائية لكنه أضاع فرصة محققة للتسجيل.", stats: [{ label: "كرات هوائية مكسوبة", value: "3" }] },
-                    { id: "m_41", matchName: "أسوان ضد شبان قنا", minutes: "30", goals: 0, rating: "5.0", notes: "مشاركة بديلة غير مؤثرة أضاع فيها فرصة محققة للتسجيل.", stats: [{ label: "تبديل دخول", value: "1" }, { label: "تمريرات قصيرة", value: "1" }, { label: "فرصة محققة ضائعة", value: "1" }, { label: "كرات هوائية مكسوبة", value: "1" }] }
-                ]
-            },
-            {
-                id: 19, name: "بافان أوجستين", number: 17, position: "وسط", passCode: "332211", message: "",
-                matches: [
-                    { id: "m_42", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "6.0", notes: "أداء متوسط نجح في استرجاع الكرة وتشتيتها ولعب تمريرات لكن فقدها وارتكب أخطاء.", stats: [{ label: "استرجاع الكرة", value: "2" }, { label: "تشتيت الكرة", value: "3" }, { label: "تمريرات قصيرة", value: "6" }, { label: "فقدان الكرة", value: "2" }, { label: "أخطاء مرتكبة", value: "2" }] },
-                    { id: "m_43", matchName: "أسوان ضد شبان قنا", minutes: "45", goals: 0, rating: "4.0", notes: "أداء ضعيف حيث ارتكب خطأ بلعب كرة عكسية ومرر تمريرات قليلة وتم استبداله سريعاً.", stats: [{ label: "تمريرات قصيرة", value: "3" }, { label: "تمريرات طويلة", value: "1" }, { label: "إبعاد من المنطقة", value: "1" }, { label: "كرة عكسية", value: "1" }, { label: "تبديل خروج", value: "1" }] },
-                    { id: "m_44", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "4.5", notes: "أداء أقل من المعتاد مع كثرة فقد الكرة ومحدودية الإسهامات الفعالة.", stats: [{ label: "تمريرات قصيرة", value: "18" }, { label: "فقدان الكرة", value: "2" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "خطأ مكتسب", value: "1" }, { label: "كرات ثابتة", value: "1" }] }
-                ]
-            },
-            {
-                id: 20, name: "محمد بوبا", number: 3, position: "هجوم", passCode: "776655", message: "",
-                matches: [
-                    { id: "m_45", matchName: "شبان قنا ضد المدينة المنورة", minutes: "75", goals: 0, rating: "5.5", notes: "واجه صعوبات في الفعالية الهجومية وأضاع فرصة وسدد خارج المرمى وفقد الكرة رغم تفوقه الهوائي.", stats: [{ label: "فقدان الكرة", value: "4" }, { label: "تسديد خارج المرمى", value: "2" }, { label: "كرات هوائية مكسوبة", value: "6" }] },
-                    { id: "m_46", matchName: "أسوان ضد شبان قنا", minutes: "60", goals: 0, rating: "5.5", notes: "واجه صعوبات حيث أضاع فرصة محققة وسدد خارج المرمى وفقد الكرة ولم تكن تمريراته مؤثرة.", stats: [{ label: "تمريرات قصيرة", value: "8" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "فقدان الكرة", value: "2" }, { label: "أخطاء مكتسبة", value: "2" }, { label: "استرجاع الكرة", value: "1" }, { label: "أخطاء مرتكبة", value: "1" }, { label: "فرصة محققة ضائعة", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "تبديل خروج", value: "1" }] }
-                ]
-            },
-            {
-                id: 21, name: "عبدالله دومينك", number: 30, position: "خط وسط", passCode: "442200", message: "",
-                matches: [
-                    { id: "m_47", matchName: "شبان قنا ضد المدينة المنورة", minutes: "90", goals: 0, rating: "7.5", notes: "أداء متزن في خط الوسط واسترداد الكرة للمرة الثانية.", stats: [{ label: "تمريرات قصيرة", value: "10" }, { label: "استرجاع الكرة", value: "4" }] },
-                    { id: "m_48", matchName: "أسوان ضد شبان قنا", minutes: "45", goals: 0, rating: "6.5", notes: "بديل حاول تنشيط خط الوسط بـ 15 تمريرة وكسب كرات هوائية وعانى من فقد الكرة.", stats: [{ label: "تمريرات قصيرة", value: "15" }, { label: "فقدان الكرة", value: "4" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "تبديل دخول", value: "1" }, { label: "خطأ مكتسب", value: "1" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "إبعاد من المنطقة", value: "1" }] },
-                    { id: "m_49", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "7.0", notes: "نشاط ممتاز وقدرة عالية على الاستحواذ وتقديم 29 تمريرة قصيرة في وقت قصير نسبيا.", stats: [{ label: "تمريرات قصيرة", value: "29" }, { label: "تمريرات طويلة", value: "2" }, { label: "تشتيت الكرة", value: "2" }, { label: "كرة عكسية", value: "2" }, { label: "فقدان الكرة", value: "2" }, { label: "رمية تماس", value: "1" }] }
-                ]
-            },
-            {
-                id: 22, name: "مصطفي عز", number: 11, position: "وسط / بديل", passCode: "119988", message: "",
-                matches: [
-                    { id: "m_50", matchName: "أسوان ضد شبان قنا", minutes: "30", goals: 0, rating: "6.0", notes: "شارك كبديل وقدم تمريرات وكسب كرات هوائية وفقد الكرة مرتين.", stats: [{ label: "تمريرات قصيرة", value: "6" }, { label: "كرات هوائية مكسوبة", value: "3" }, { label: "كرات ثابتة", value: "2" }, { label: "فقدان الكرة", value: "2" }, { label: "تبديل دخول", value: "1" }, { label: "رمية تماس", value: "1" }, { label: "تمريرات طويلة", value: "1" }] },
-                    { id: "m_51", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.0", notes: "محاولات جيدة لربط الخطوط واسترجاع الكرات في وسط الملعب.", stats: [{ label: "تمريرات قصيرة", value: "13" }, { label: "تسديد خارج المرمى", value: "1" }, { label: "تشتيت الكرة", value: "2" }, { label: "استرجاع الكرة", value: "2" }, { label: "فقدان الكرة", value: "1" }, { label: "خطأ مكتسب", value: "1" }, { label: "كرات ثابتة", value: "1" }] }
-                ]
-            },
-            {
-                id: 23, name: "سينا", number: 15, position: "وسط", passCode: "228811", message: "",
-                matches: [
-                    { id: "m_52", matchName: "شبان قنا ضد المعنا", minutes: "45", goals: 0, rating: "6.0", notes: "أداء هادئ ومستقر في التمريرات القصيرة والطويلة طوال فترة مشاركته.", stats: [{ label: "تمريرات قصيرة", value: "12" }, { label: "تمريرات طويلة", value: "2" }] }
-                ]
+        // طلب بعد الدخول. لو الجلسة انتهت بنطلب الكود تاني من غير ما تضيع التعديلات
+        async function api(action, extra) {
+            const body = Object.assign({ action }, extra);
+            let r = await postApi(Object.assign({ token: sessionToken }, body));
+            if (r.error === 'expired') {
+                const code = prompt('الجلسة انتهت. اكتب كود الدخول تاني:');
+                if (!code) return r;
+                const l = await postApi({ action: 'login', code: code.trim() });
+                if (!l.token) return l;
+                sessionToken = l.token;
+                r = await postApi(Object.assign({ token: sessionToken }, body));
             }
-        ];
+            return r;
+        }
+
+        function applyData(d) {
+            playersFullDatabase = d.players || [];
+            teamOverallMatches = cleanTeamMatches(d.matches || []);
+            staffDatabase = d.staff || [];
+            league = cleanLeague(d.league);
+            captainCards = d.cards || [];
+        }
 
         var isAdmin = false, isManager = false, loggedInPlayer = null;
         let playersFullDatabase = [];
@@ -698,94 +584,13 @@
                 });
         }
 
-        async function fetchCloudData() {
-            if (GOOGLE_SCRIPT_URL !== "") {
-                try {
-                    let response = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                    let result = await response.json();
-
-                    // لو السكريبت الجديد لسه ما اتحفظ فيه حاجة، نقرأ من القديم مرة واحدة
-                    let hasData = false;
-                    try { const t = JSON.parse(result.playersData || "[]"); hasData = Array.isArray(t) && t.length > 0; } catch(_) {}
-                    if (!hasData) {
-                        try {
-                            const oldRes = await fetch(OLD_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                            const oldJson = await oldRes.json();
-                            if (oldJson && oldJson.playersData) result = oldJson;
-                        } catch(_) {}
-                    }
-                    
-                    let cloudPlayers = [];
-                    try {
-                        let parsed = result.playersData ? JSON.parse(result.playersData) : [];
-                        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].name) {
-                            cloudPlayers = parsed;
-                        }
-                    } catch(err) {
-                        cloudPlayers = [];
-                    }
-
-                    if (cloudPlayers && cloudPlayers.length > 0) {
-                        initialPlayers.forEach(initP => {
-                            let existingIdx = cloudPlayers.findIndex(cp => String(cp.id) === String(initP.id) || cp.name === initP.name);
-                            if (existingIdx === -1) {
-                                cloudPlayers.push(initP);
-                            }
-                        });
-                        playersFullDatabase = cloudPlayers;
-                    } else {
-                        playersFullDatabase = initialPlayers;
-                    }
-
-                    try {
-                        const tp = parseTeamPayload(result.teamData);
-                        teamOverallMatches = (tp.matches && tp.matches.length > 0) ? tp.matches : initialTeamMatches;
-                        staffDatabase = tp.staff || [];
-                    } catch(err) {
-                        teamOverallMatches = initialTeamMatches;
-                    }
-                    teamOverallMatches = cleanTeamMatches(teamOverallMatches);
-                    if (currentStaff) { currentStaff = staffDatabase.find(s => s.id === currentStaff.id) || currentStaff; }
-
-                    localStorage.setItem('hz_players_db', JSON.stringify(playersFullDatabase));
-                    localStorage.setItem('hz_team_matches', JSON.stringify(teamOverallMatches));
-                    localStorage.setItem('hz_staff', JSON.stringify(staffDatabase));
-
-                    refreshActiveDataset();
-                    updateTeamAnalyticsUI();
-                    renderTopScorers();
-                    if(!document.getElementById('dashboardSection').classList.contains('hidden')) {
-                        displayPlayers(activeDataset);
-                        renderStaffRecords();
-                    }
-                } catch(e) {
-                    console.error("فشل تحميل البيانات من الشيت:", e);
-                    try {
-                        const warn = document.createElement('div');
-                        warn.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#dc2626;color:#fff;padding:8px 12px;text-align:center;font-weight:bold;font-size:0.85rem;';
-                        warn.innerText = '⚠️ تعذر تحميل البيانات من جوجل شيت (' + (e && e.message ? e.message : e) + ') — بتظهر بيانات قديمة محفوظة في المتصفح';
-                        document.body.appendChild(warn);
-                    } catch(_) {}
-                    const stored = localStorage.getItem('hz_players_db');
-                    playersFullDatabase = stored ? JSON.parse(stored) : initialPlayers;
-                    teamOverallMatches = JSON.parse(localStorage.getItem('hz_team_matches')) || initialTeamMatches;
-                    try { staffDatabase = JSON.parse(localStorage.getItem('hz_staff')) || []; } catch(_) { staffDatabase = []; }
-                    refreshActiveDataset();
-                    updateTeamAnalyticsUI();
-                    renderTopScorers();
-                }
-            }
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            fetchCloudData();
-        });
-
         function saveStateToHistory() {
             historyStack.push({
                 players: JSON.parse(JSON.stringify(playersFullDatabase)),
                 team: JSON.parse(JSON.stringify(teamOverallMatches)),
-                staff: JSON.parse(JSON.stringify(staffDatabase))
+                staff: JSON.parse(JSON.stringify(staffDatabase)),
+                league: JSON.parse(JSON.stringify(league)),
+                cards: JSON.parse(JSON.stringify(captainCards))
             });
         }
 
@@ -795,6 +600,10 @@
                 playersFullDatabase = previousState.players;
                 teamOverallMatches = previousState.team;
                 if (previousState.staff) staffDatabase = previousState.staff;
+                league = previousState.league;
+                captainCards = previousState.cards;
+                leagueEditing = false; leaguePreview = null;
+                renderLeague();
                 renderStaffRecords();
                 if (!document.getElementById('staffAdminModal').classList.contains('hidden')) renderStaffAdmin();
 
@@ -808,114 +617,77 @@
         }
 
         async function saveAllChangesToDatabase() {
-            if(GOOGLE_SCRIPT_URL !== "") {
-                // ندمج سجلات الجهاز الفني اللي أضافها الأعضاء (زي الدكتور) بعد ما فتحت الصفحة، عشان ما تضيعش
-                try {
-                    const cr = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                    const cj = await cr.json();
-                    const ct = parseTeamPayload(cj.teamData);
-                    if (ct.staff) { mergeCloudStaffRecords(ct.staff); renderStaffRecords(); }
-                } catch (e) {}
-            }
-            localStorage.setItem('hz_players_db', JSON.stringify(playersFullDatabase));
-            localStorage.setItem('hz_team_matches', JSON.stringify(teamOverallMatches));
-            localStorage.setItem('hz_staff', JSON.stringify(staffDatabase));
-
-            if(GOOGLE_SCRIPT_URL !== "") {
-                const saveBtn = document.querySelector('.btn-save');
-                saveBtn.innerText = "⏳ جارٍ الحفظ في جوجل شيت...";
-                const sentPlayers = JSON.stringify(playersFullDatabase);
-                fetch(GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: "saveData",
-                        playersData: sentPlayers,
-                        teamData: buildTeamPayload()
-                    })
-                }).then(async () => {
-                    // نتأكد إن البيانات اتحفظت فعلاً في الشيت بقراءتها تاني
-                    await new Promise(r => setTimeout(r, 2500));
-                    let verified = false, staffOk = true;
-                    try {
-                        const chk = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                        const j = await chk.json();
-                        const a = JSON.parse(j.playersData || "[]");
-                        const countM = arr => arr.reduce((s, p) => s + ((p.matches || []).length), 0);
-                        verified = Array.isArray(a) && a.length === playersFullDatabase.length && countM(a) === countM(playersFullDatabase);
-                        const cs = parseTeamPayload(j.teamData).staff || [];
-                        const countR = arr => arr.reduce((s, x) => s + ((x.records || []).length) + ((x.fields || []).length) + ((x.cards || []).length), 0);
-                        staffOk = cs.length === staffDatabase.length && countR(cs) === countR(staffDatabase);
-                    } catch (e) {}
-                    if (verified && !staffOk) {
-                        alert("⚠️ بيانات اللاعبين اتحفظت، لكن بيانات الجهاز الفني ما اتأكدتش في الشيت. جرّب الحفظ تاني، ولو المشكلة مستمرة ابعتلي كود سكريبت جوجل.");
-                    } else if (verified) {
-                        alert("✅ تم الحفظ في Google Sheets وتأكدت إن البيانات اتسجلت بنجاح!");
-                    } else {
-                        alert("⚠️ البيانات اتحفظت في المتصفح بس ما اتأكدش إنها وصلت للشيت. تأكد إن سكريبت جوجل اتحدّث ونُشر كنسخة جديدة، وجرب الحفظ تاني.");
-                    }
-                    saveBtn.innerText = "💾 حفظ وتحديث البيانات";
-                }).catch(e => {
-                    alert("⚠️ تعذر الاتصال بالشيت. اتحفظت البيانات في المتصفح بس.");
-                    saveBtn.innerText = "💾 حفظ وتحديث البيانات";
+            const saveBtn = document.querySelector('.btn-save');
+            saveBtn.disabled = true;
+            saveBtn.innerText = "⏳ جارٍ الحفظ...";
+            try {
+                const r = await api('save', {
+                    data: { players: playersFullDatabase, matches: teamOverallMatches, staff: staffDatabase, league, cards: captainCards },
+                    deletedRecords: deletedStaffRecordIds, deletedCards: deletedStaffCardIds
                 });
+                if (!r.ok) { alert('⚠️ ' + apiErrorText(r.error)); return; }
+                applyData(r.data);
+                historyStack = [];
+                refreshActiveDataset(); updateTeamAnalyticsUI(); renderTopScorers(); renderLeague(); renderStaffRecords(); populateAdminSelect();
+                displayPlayers(activeDataset);
+                alert(r.replaced.length ? '✅ تم الحفظ. الأكواد القصيرة أو المكررة اتغيرت:\n' + r.replaced.join('\n') : '✅ تم الحفظ بنجاح.');
+            } catch (e) {
+                alert('⚠️ تعذر الاتصال بالسيرفر، التعديلات لسه ما اتحفظتش.');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerText = "💾 حفظ وتحديث البيانات";
             }
-            historyStack = [];
         }
 
-        function handleLogin(event) {
+        async function handleLogin(event) {
             event.preventDefault();
             const passCode = document.getElementById('passCode').value.trim();
             const statusMsg = document.getElementById('statusMessage');
             const welcomeBox = document.getElementById('welcomeMessageContainer');
+            const say = t => { statusMsg.innerText = t; statusMsg.classList.remove('hidden'); };
             statusMsg.classList.add('hidden');
             welcomeBox.innerHTML = '';
+            if (!passCode) return;
+            say('⏳ جارٍ الدخول...');
+            let r;
+            try { r = await postApi({ action: 'login', code: passCode }); }
+            catch (e) { say('تعذر الاتصال بالسيرفر، تأكد من الإنترنت.'); return; }
+            if (!r.token) { say(apiErrorText(r.error)); return; }
+            statusMsg.classList.add('hidden');
+            document.getElementById('passCode').value = '';
+            sessionToken = r.token;
+            applyData(r.data);
+            isAdmin = r.role === 'admin';
+            document.body.classList.toggle('is-admin', isAdmin);
 
-            if (passCode === "775533002007") {
-                isAdmin = true; isManager = false;
-                document.body.classList.add('is-admin');
+            if (isAdmin) {
+                isManager = false;
                 activeDataset = [...playersFullDatabase];
                 setupAdminUI(true);
                 renderDashboard("لوحة تحكم الكابتن HAMZA ABOZID الشاملة");
-            } 
-            else if (passCode === "99113355") {
-                isAdmin = false; isManager = true;
-                document.body.classList.remove('is-admin');
+            } else if (r.role === 'manager') {
+                isManager = true;
                 activeDataset = [...playersFullDatabase];
                 setupAdminUI(false, true);
                 renderDashboard("لوحة متابعة المدير الفني (إشراف ومتابعة)");
-            } 
-            else if (staffDatabase.find(s => String(s.passCode) === String(passCode))) {
-                const st = staffDatabase.find(s => String(s.passCode) === String(passCode));
-                isAdmin = false; currentStaff = st;
-                document.body.classList.remove('is-admin');
+            } else if (r.role === 'staff') {
+                const st = currentStaff = staffDatabase.find(s => s.id === r.id);
                 isManager = can('viewAllPlayers');
                 activeDataset = isManager ? [...playersFullDatabase] : [];
                 setupAdminUI(false, false);
                 welcomeBox.innerHTML = `<div class="welcome-banner">مرحباً بك ${escapeHtml(roleTitleOf(st))} ${escapeHtml(st.name)}</div>`;
                 renderDashboard(`لوحة ${roleTitleOf(st)}: ${st.name}`);
-            }
-            else {
-                isAdmin = false; isManager = false;
-                document.body.classList.remove('is-admin');
-                const targetPlayer = playersFullDatabase.find(p => String(p.passCode) === String(passCode));
-                if (targetPlayer) {
-                    loggedInPlayer = targetPlayer;
-                    activeDataset = [targetPlayer];
-                    setupAdminUI(false, false);
-                    logPlayerLogin(targetPlayer);
-                    setupPushForPlayer(targetPlayer);
-                    welcomeBox.innerHTML = `<div class="welcome-banner">مرحباً بك يا كابتن ${targetPlayer.name}، نتمنى لك التوفيق!</div>`;
-                    renderDashboard(`السجل الإحصائي الشخصي: ${targetPlayer.name}`);
-                    
-                    if (targetPlayer.message && targetPlayer.message !== "") {
-                        document.getElementById('modalMsgText').innerText = targetPlayer.message;
-                        document.getElementById('playerMessageModal').classList.remove('hidden');
-                    }
-                } else {
-                    statusMsg.innerText = "كلمة المرور غير صحيحة، يرجى إعادة المحاولة.";
-                    statusMsg.classList.remove('hidden');
+            } else {
+                isManager = false;
+                const me = loggedInPlayer = playersFullDatabase.find(p => String(p.id) === String(r.id));
+                activeDataset = [me];
+                setupAdminUI(false, false);
+                setupPushForPlayer(me);
+                welcomeBox.innerHTML = `<div class="welcome-banner">مرحباً بك يا كابتن ${escapeHtml(me.name)}، نتمنى لك التوفيق!</div>`;
+                renderDashboard(`السجل الإحصائي الشخصي: ${me.name}`);
+                if (me.message) {
+                    document.getElementById('modalMsgText').innerText = me.message;
+                    document.getElementById('playerMessageModal').classList.remove('hidden');
                 }
             }
         }
@@ -981,6 +753,7 @@
             document.getElementById('edit_prof_number').value = player.number || '';
             document.getElementById('edit_prof_position').value = player.position || '';
             document.getElementById('edit_prof_passcode').value = player.passCode || '';
+            document.getElementById('edit_prof_photo').value = player.photo || '';
             document.getElementById('playerEditProfileModal').classList.remove('hidden');
         }
 
@@ -996,6 +769,9 @@
             player.number = parseInt(document.getElementById('edit_prof_number').value) || 0;
             player.position = document.getElementById('edit_prof_position').value.trim();
             player.passCode = document.getElementById('edit_prof_passcode').value.trim();
+            const photo = document.getElementById('edit_prof_photo').value.trim();
+            player.photo = photoUrl(photo);
+            if (photo && !player.photo) alert('رابط الصورة لازم يبدأ بـ https://');
 
             closePlayerEditProfileModal();
             populateAdminSelect();
@@ -1025,8 +801,15 @@
         }
 
         // ===== الكروت والإيقافات =====
-        function canManageCards() { return !!currentStaff && !!(currentStaff.permissions || {}).manageCards; }
-        function allCardEntries() { return (staffDatabase || []).reduce((acc, st) => acc.concat(st.cards || []), []); }
+        function canManageCards() {
+            if (isAdmin) return true;
+            if (!currentStaff) return false;
+            const v = (currentStaff.permissions || {}).manageCards;
+            if (v !== undefined) return !!v;
+            // عضو "إداري" اتضاف قبل ما صلاحية الكروت تتعمل
+            return currentStaff.role === 'admin' || /[إا]داري/.test(currentStaff.title || '');
+        }
+        function allCardEntries() { return (staffDatabase || []).reduce((acc, st) => acc.concat(st.cards || []), captainCards.slice()); }
 
         function cardsOf(p) {
             let y = 0, r = 0;
@@ -1047,8 +830,9 @@
             const note = document.getElementById('cardNoteInput').value.trim();
             if (!pid) { alert('اختار اللاعب الأول.'); return; }
             saveStateToHistory();
-            currentStaff.cards = currentStaff.cards || [];
-            currentStaff.cards.push({ id: newId('c_'), playerId: pid, type: type === 'red' ? 'red' : 'yellow', note, createdAt: new Date().toISOString() });
+            let store = captainCards;
+            if (!isAdmin) store = currentStaff.cards = currentStaff.cards || [];
+            store.push({ id: newId('c_'), playerId: pid, type: type === 'red' ? 'red' : 'yellow', note, createdAt: new Date().toISOString() });
             renderCards();
             displayPlayers(activeDataset);
             persistOwnStaffRecords();
@@ -1058,7 +842,12 @@
             if (!canManageCards() || !confirm('حذف هذا الكرت؟')) return;
             saveStateToHistory();
             deletedStaffCardIds.push(cardId);
-            currentStaff.cards = (currentStaff.cards || []).filter(c => c.id !== cardId);
+            if (isAdmin) {
+                captainCards = captainCards.filter(c => c.id !== cardId);
+                staffDatabase.forEach(st => { if (st.cards) st.cards = st.cards.filter(c => c.id !== cardId); });
+            } else {
+                currentStaff.cards = (currentStaff.cards || []).filter(c => c.id !== cardId);
+            }
             renderCards();
             displayPlayers(activeDataset);
             persistOwnStaffRecords();
@@ -1079,9 +868,9 @@
                 .sort((a, b) => (b.suspended - a.suspended) || (b.warning - a.warning) || (b.y - a.y));
             let formHtml = '';
             if (canManageCards()) {
-                const mine = (currentStaff.cards || []).slice().reverse();
+                const mine = (isAdmin ? allCardEntries() : (currentStaff.cards || []).slice()).reverse();
                 formHtml = `<div style="background:#f1f5f9; border:2px dashed var(--accent); border-radius:0.75rem; padding:0.9rem; margin-bottom:1rem;">
-                    <div style="font-weight:800; color:var(--secondary); margin-bottom:0.6rem;">📋 إضافة كرت (إداري)</div>
+                    <div style="font-weight:800; color:var(--secondary); margin-bottom:0.6rem;">📋 إضافة كرت</div>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.5rem; align-items:end;">
                         <select id="cardPlayerSel" class="form-control" style="letter-spacing:normal;"><option value="">— اختر اللاعب —</option>${playersFullDatabase.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (#${escapeHtml(p.number)})</option>`).join('')}</select>
                         <select id="cardTypeSel" class="form-control" style="letter-spacing:normal;"><option value="yellow">🟨 كرت أصفر</option><option value="red">🟥 كرت أحمر مباشر</option></select>
@@ -1199,19 +988,12 @@
                 const isFriendly = m.matchType === 'friendly';
                 if (isFriendly) friendlyCount++;
                 (isFriendly ? friendlyList : matchesList).innerHTML += `
-                    <div style="background:#ffffff; border:1px solid var(--border); border-radius:0.5rem; padding:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-                        <div style="flex:1 1 200px; min-width:0;">
-                            <strong>${m.matchName || 'مباراة بدون اسم'}</strong> <span style="font-size:0.72rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:${m.matchType === 'friendly' ? '#fef3c7' : '#dbeafe'}; color:${m.matchType === 'friendly' ? '#92400e' : '#1e3a8a'};">${m.matchType === 'friendly' ? 'ودية' : 'رسمية'}</span>
-                            <span style="font-size:0.85rem; color:var(--text-light); margin-right:10px;">(النتيجة: ${m.goalsFor||0} - ${m.goalsAgainst||0}) [${m.result}]</span>
-                        </div>
-                        <div class="admin-only" style="gap:0.5rem;">
-                            <button onclick="moveTeamMatch(${idx}, -1)" title="تحريك لأعلى" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▲</button>
-                            <button onclick="moveTeamMatch(${idx}, 1)" title="تحريك لأسفل" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▼</button>
-                            <button onclick="openTeamMatchModal('${m.id}')" class="btn-edit-match">تعديل</button>
-                            <button onclick="deleteTeamMatchAt(${idx})" class="btn-delete-match">حذف</button>
-                        </div>
-                    </div>
-                `;
+                    <button type="button" class="sq ${resultClass(m.result)}" onclick="openTeamMatchView(${idx})">
+                        <span class="sq-round">${escapeHtml(roundLabel(m))}</span>
+                        <span class="sq-name">${escapeHtml(m.matchName || 'مباراة بدون اسم')}</span>
+                        <span class="sq-score">${escapeHtml(m.goalsFor||0)} - ${escapeHtml(m.goalsAgainst||0)}</span>
+                        <span style="font-size:0.75rem; font-weight:800;">${escapeHtml(m.result || '')}</span>
+                    </button>`;
             });
 
             const detected = detectedFriendlyNames();
@@ -1219,15 +1001,11 @@
             detected.forEach((n, i) => {
                 friendlyCount++;
                 friendlyList.innerHTML += `
-                    <div style="background:#ffffff; border:1px solid var(--border); border-radius:0.5rem; padding:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-                        <div style="flex:1 1 200px; min-width:0;">
-                            <strong>${escapeHtml(n)}</strong> <span style="font-size:0.72rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:#fef3c7; color:#92400e;">ودية</span>
-                            <span style="font-size:0.8rem; color:var(--text-light); margin-right:10px;">(من كروت اللاعبين)</span>
-                        </div>
-                        <div class="admin-only" style="gap:0.5rem;">
-                            <button onclick="openTeamMatchModal(null, window._detectedFriendly[${i}], 'friendly')" class="btn-edit-match">إضافة النتيجة</button>
-                        </div>
-                    </div>`;
+                    <button type="button" class="sq" onclick="openNamedMatchView(window._detectedFriendly[${i}], ${i})">
+                        <span class="sq-round">ودية</span>
+                        <span class="sq-name">${escapeHtml(n)}</span>
+                        <span style="font-size:0.7rem; color:var(--text-light);">من كروت اللاعبين</span>
+                    </button>`;
             });
             if (!matchesList.innerHTML.trim()) matchesList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات رسمية.</p>';
             if (!friendlyCount) friendlyList.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold; font-size:0.85rem;">لا توجد مباريات ودية.</p>';
@@ -1248,6 +1026,7 @@
                 document.getElementById('teamModalTitle').innerText = 'تعديل مباراة الفريق';
                 document.getElementById('tm_id').value = m.id;
                 document.getElementById('tm_matchName').value = m.matchName || '';
+                document.getElementById('tm_round').value = m.round || '';
                 document.getElementById('tm_result').value = ['فوز','تعادل','هزيمة'].includes(m.result) ? m.result : 'فوز';
                 document.getElementById('tm_type').value = m.matchType === 'friendly' ? 'friendly' : 'official';
                 document.getElementById('tm_passes').value = m.passes || '';
@@ -1257,6 +1036,7 @@
                 document.getElementById('teamModalTitle').innerText = 'إضافة مباراة جديدة للفريق';
                 document.getElementById('tm_id').value = '';
                 document.getElementById('tm_matchName').value = presetName || '';
+                document.getElementById('tm_round').value = '';
                 document.getElementById('tm_result').value = 'فوز';
                 document.getElementById('tm_type').value = presetType === 'friendly' ? 'friendly' : 'official';
                 if (presetType === 'friendly') document.getElementById('teamModalTitle').innerText = 'إضافة مباراة ودية جديدة';
@@ -1273,6 +1053,7 @@
             const data = {
                 id: id || ('tm_' + Date.now()),
                 matchName: document.getElementById('tm_matchName').value,
+                round: document.getElementById('tm_round').value.trim(),
                 result: document.getElementById('tm_result').value,
                 matchType: document.getElementById('tm_type').value,
                 passes: document.getElementById('tm_passes').value,
@@ -1306,7 +1087,7 @@
             const player = playersFullDatabase.find(p => String(p.id) === String(playerId));
             if (!player || !player.matches) return;
             saveStateToHistory();
-            if (swapItems(player.matches, idx, idx + dir)) { refreshActiveDataset(); renderTopScorers(); }
+            if (swapItems(player.matches, idx, idx + dir)) { refreshActiveDataset(); renderTopScorers(); displayPlayers(activeDataset); }
         }
 
         function movePlayer(playerId, dir) {
@@ -1685,40 +1466,8 @@
         async function acknowledgeMessage() {
             document.getElementById('playerMessageModal').classList.add('hidden');
             if (!loggedInPlayer) return;
-
-            const pid = String(loggedInPlayer.id);
             loggedInPlayer.message = "";
-            try { localStorage.setItem('hz_players_db', JSON.stringify(playersFullDatabase)); } catch(e) {}
-
-            if (GOOGLE_SCRIPT_URL === "") return;
-
-            // نجيب آخر نسخة من الشيت ونمسح رسالة هذا اللاعب فقط، عشان منكتبش فوق تعديلات الكابتن
-            let playersToSave = playersFullDatabase;
-            let teamToSave = buildTeamPayload();
-            try {
-                const res = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                const cloud = await res.json();
-                const cloudPlayers = cloud.playersData ? JSON.parse(cloud.playersData) : null;
-                if (Array.isArray(cloudPlayers) && cloudPlayers.length > 0) {
-                    const target = cloudPlayers.find(p => String(p.id) === pid);
-                    if (target) target.message = "";
-                    playersToSave = cloudPlayers;
-                    if (cloud.teamData) teamToSave = cloud.teamData;
-                }
-            } catch (e) { /* لو فشل الجلب نحفظ النسخة المحلية */ }
-
-            try {
-                await fetch(GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: "saveData",
-                        playersData: JSON.stringify(playersToSave),
-                        teamData: teamToSave
-                    })
-                });
-            } catch (e) { console.error("تعذر حفظ تأكيد قراءة الرسالة في الشيت", e); }
+            try { await api('ack'); } catch (e) { console.error(e); }
         }
 
         function renderDashboard(titleText) {
@@ -1727,6 +1476,7 @@
             document.getElementById('dashHeaderTitle').innerText = titleText;
             updateTeamAnalyticsUI();
             renderTopScorers();
+            renderLeague();
             displayPlayers(activeDataset);
             applyRoleUI();
         }
@@ -1737,14 +1487,32 @@
             container.innerHTML = '';
             const canEdit = isAdmin;
 
-            playersArray.forEach(player => {
+            // اللاعب بيشوف صفحته على طول. الباقي بيختار لاعب من المربعات
+            const self = !isAdmin && !currentStaff && !!loggedInPlayer;
+            const opened = self ? playersArray[0] : playersArray.find(p => String(p.id) === String(openPlayerId));
+            if (!opened) {
+                container.innerHTML = playersArray.length ? `<div class="top-scorers-card">
+                    <h3 style="color:var(--primary); font-size:1.2rem; font-weight:900; margin-bottom:1rem;">👥 اللاعيبة (دوس على اللاعب)</h3>
+                    <div class="sq-grid">${playersArray.map(p => `<button type="button" class="sq" onclick="openPlayer('${p.id}')">
+                        ${playerPhoto(p, 80)}
+                        <span class="sq-score" style="color:var(--accent);">#${escapeHtml(p.number)}</span>
+                        <span class="sq-round">${escapeHtml(p.name)}</span>
+                        <span class="sq-name">${escapeHtml(p.position || '')}</span>
+                        ${cardsOf(p).suspended ? '<span class="sq-name" style="color:#b91c1c;">🟥 موقوف</span>' : ''}
+                    </button>`).join('')}</div></div>` : '';
+                return;
+            }
+            if (!self) container.innerHTML = `<div class="view-toggle"><button type="button" onclick="openPlayer(null)">⬅️ رجوع لكل اللاعيبة</button></div>`;
+            const shown = [opened];
+
+            shown.forEach(player => {
                 let chartCanvasId = `chart_player_${player.id}`;
                 let cardHTML = `
                     <div class="player-profile-container">
                         <div class="player-title-bar">
                             <div>
                                 <h3 style="color:var(--primary); font-size:1.25rem;">
-                                    ${player.name} <span style="font-size:0.9rem; color:var(--secondary);">#${player.number} (${player.position})</span> ${cardBadge(player)}
+                                    ${playerPhoto(player, 70)} ${player.name} <span style="font-size:0.9rem; color:var(--secondary);">#${player.number} (${player.position})</span> ${cardBadge(player)}
                                     ${isAdmin ? `<span style="font-size:0.8rem; color:var(--accent); font-weight:bold; margin-right:10px;">[كود: ${player.passCode}]</span>` : ''}
                                 </h3>
                             </div>
@@ -1763,49 +1531,26 @@
                             </div>
                         </div>
 
-                        <h4 style="color:var(--secondary); margin-bottom:1rem; font-size:1rem;">السجل الشخصي للمباريات:</h4>
-                        <div class="matches-grid">
+                        <div class="view-toggle">
+                            <button type="button" class="${showAllMatches ? 'on' : ''}" onclick="toggleAllMatches()">🔲 ${showAllMatches ? 'إخفاء الماتشات' : 'عرض جميع الماتشات'}</button>
+                        </div>
+                        <div class="sq-grid">
                 `;
 
                 (player.matches || []).forEach((m, mIdx) => {
-                    let statsBoxesHTML = `
-                        ${m.minutes ? `<div class="stat-box"><div class="stat-label">الدقائق</div><div class="stat-val">${m.minutes}</div></div>` : ''}
-                        ${m.goals ? `<div class="stat-box"><div class="stat-label">الأهداف</div><div class="stat-val" style="color:var(--success);">${m.goals}</div></div>` : ''}
-                        ${m.assists ? `<div class="stat-box"><div class="stat-label">الأسيستات</div><div class="stat-val" style="color:var(--success);">${m.assists}</div></div>` : ''}
-                        ${m.rating ? `<div class="stat-box"><div class="stat-label">التقييم</div><div class="stat-val" style="color:var(--accent);">${m.rating}</div></div>` : ''}
-                    `;
-                    
-                    if (m.stats && Array.isArray(m.stats)) {
-                        m.stats.forEach(st => {
-                            if (st.label || st.value) {
-                                statsBoxesHTML += `<div class="stat-box"><div class="stat-label">${st.label}</div><div class="stat-val">${st.value}</div></div>`;
-                            }
-                        });
-                    }
-
+                    if (!showAllMatches) return;
                     cardHTML += `
-                        <div class="match-card">
-                            <div>
-                                <div style="font-weight:800; color:var(--primary); margin-bottom:0.75rem; font-size:0.95rem;">${m.matchName || 'مباراة'} ${matchTypeOf(m.matchName) === 'friendly' ? '<span style="font-size:0.7rem; font-weight:800; padding:0.1rem 0.5rem; border-radius:1rem; background:#fef3c7; color:#92400e;">ودية</span>' : ''}</div>
-                                <div class="match-stats-grid">${statsBoxesHTML}</div>
-                                ${m.notes ? `<p style="font-size:0.8rem; color:var(--text-light); margin-top:0.5rem; line-height:1.4;"><strong>تحليل:</strong> ${m.notes}</p>` : ''}
-                            </div>
-                            ${canEdit ? `
-                                <div style="display:flex; gap:0.5rem; margin-top:1rem;">
-                                    <button onclick="movePlayerMatchAt('${player.id}', ${mIdx}, -1)" title="تحريك لأعلى" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▲</button>
-                                    <button onclick="movePlayerMatchAt('${player.id}', ${mIdx}, 1)" title="تحريك لأسفل" style="background:var(--secondary); color:#fff; border:none; border-radius:0.4rem; padding:0.35rem 0.6rem; cursor:pointer; font-weight:bold;">▼</button>
-                                    <button onclick="openEditMatchModal('${player.id}', '${m.id}')" class="btn-edit-match">✏️ تعديل</button>
-                                    <button onclick="deletePlayerMatch('${player.id}', '${m.id}')" class="btn-delete-match">🗑️ حذف</button>
-                                </div>
-                            ` : ''}
-                        </div>
-                    `;
+                        <button type="button" class="sq" onclick="openPlayerMatchView('${player.id}', ${mIdx})">
+                            <span class="sq-round">${escapeHtml(roundLabelByName(m.matchName))}</span>
+                            <span class="sq-name">${escapeHtml(m.matchName || 'مباراة')}</span>
+                            ${m.rating ? `<span class="sq-score" style="color:var(--accent);">⭐ ${escapeHtml(m.rating)}</span>` : ''}
+                        </button>`;
                 });
                 cardHTML += `</div></div>`;
                 container.innerHTML += cardHTML;
             });
 
-            playersArray.forEach(player => {
+            shown.forEach(player => {
                 let chartCanvasId = `chart_player_${player.id}`;
                 let canvasEl = document.getElementById(chartCanvasId);
                 if (canvasEl) {
@@ -1844,25 +1589,6 @@
             });
         }
 
-        // تسجيل دخول اللاعب في الشيت (الوقت بيتسجل من سيرفر جوجل)
-        function logPlayerLogin(player) {
-            if (EXTRA_SCRIPT_URL === "") return;
-            try {
-                fetch(EXTRA_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: "logLogin",
-                        playerId: player.id,
-                        playerName: player.name,
-                        playerNumber: player.number,
-                        clientTime: new Date().toISOString()
-                    })
-                }).catch(() => {});
-            } catch (e) {}
-        }
-
         function escapeHtml(s) {
             return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         }
@@ -1872,16 +1598,10 @@
             const body = document.getElementById('loginLogsBody');
             modal.classList.remove('hidden');
             body.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">⏳ جارٍ تحميل السجل...</p>';
-            if (EXTRA_SCRIPT_URL === "") {
-                body.innerHTML = '<p style="text-align:center; color:var(--danger); font-weight:bold;">سكريبت السجل والإشعارات لسه ما اتربطش بالصفحة.</p>';
-                return;
-            }
             try {
-                const res = await fetch(EXTRA_SCRIPT_URL + '?action=getLogs&t=' + Date.now());
-                const data = await res.json();
-                const logs = Array.isArray(data.logs) ? data.logs : null;
+                const data = await api('getLogs');                const logs = Array.isArray(data.logs) ? data.logs : null;
                 if (!logs) {
-                    body.innerHTML = '<p style="text-align:center; color:var(--danger); font-weight:bold;">حصلت مشكلة في قراءة السجل، تأكد إن السكريبت منشور للجميع (Anyone).</p>';
+                    body.innerHTML = '<p style="text-align:center; color:var(--danger); font-weight:bold;">حصلت مشكلة في قراءة السجل.</p>';
                     return;
                 }
                 if (logs.length === 0) {
@@ -1906,7 +1626,7 @@
                     <thead><tr style="background:#f1f5f9;"><th style="padding:0.5rem;">#</th><th style="padding:0.5rem;">اللاعب</th><th style="padding:0.5rem;">اليوم</th><th style="padding:0.5rem;">التاريخ</th><th style="padding:0.5rem;">الوقت</th></tr></thead>
                     <tbody>${rows}</tbody></table>`;
             } catch (e) {
-                body.innerHTML = '<p style="text-align:center; color:var(--danger); font-weight:bold;">تعذر تحميل السجل. تأكد من الاتصال ومن تحديث سكريبت جوجل.</p>';
+                body.innerHTML = '<p style="text-align:center; color:var(--danger); font-weight:bold;">تعذر تحميل السجل. تأكد من الاتصال.</p>';
             }
         }
 
@@ -1929,35 +1649,21 @@
 
         // إرسال إشعار لكل اللاعبين (عن طريق سكريبت جوجل، المفتاح السري مش في الصفحة)
         function sendPushToAllPlayers() {
-            if (EXTRA_SCRIPT_URL === "") { alert("سكريبت الإشعارات لسه ما اتربطش بالصفحة."); return; }
             const pushTitle = (document.getElementById('pushTitleInput').value || '').trim() || "حمزة أبوزيد - محلل الأداء";
             const pushMsg = (document.getElementById('pushMessageInput').value || '').trim();
             if (!pushMsg) { alert("اكتب نص الإشعار الأول."); return; }
             if (!confirm("إرسال هذا الإشعار لكل اللاعبين؟\n\n" + pushTitle + "\n" + pushMsg)) return;
             try { localStorage.setItem('hz_push_msg', pushMsg); localStorage.setItem('hz_push_title', pushTitle); } catch(e) {}
-            const secret = "775533002007";
             const btn = document.getElementById('sendPushBtn');
             btn.disabled = true;
-            fetch(EXTRA_SCRIPT_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: "sendPush",
-                    secret: secret,
-                    title: pushTitle,
-                    message: pushMsg,
-                    url: location.href.split('#')[0]
-                })
-            }).then(() => {
-                alert("🔔 تم إرسال الطلب. الإشعار هيوصل للاعبين اللي سمحوا بالإشعارات خلال ثواني.");
-            }).catch(() => {
-                alert("تعذر إرسال الطلب، تأكد من الاتصال.");
-            }).finally(() => { btn.disabled = false; });
+            api('sendPush', { title: pushTitle, message: pushMsg, url: location.href.split('#')[0] })
+                .then(r => alert(r.ok ? "🔔 تم إرسال الإشعار." : apiErrorText(r.error)))
+                .catch(() => alert("تعذر إرسال الطلب، تأكد من الاتصال."))
+                .finally(() => { btn.disabled = false; });
         }
 
         // ================= الجهاز الفني =================
-        const HARD_CODES = ["775533002007", "99113355"];
+        const HARD_CODES = [];
         const STAFF_PERMS = [
             { k: 'viewAllPlayers', l: 'عرض إحصائيات اللاعبين' },
             { k: 'viewTeamStats', l: 'عرض إحصائيات الفريق والهدافين' },
@@ -1984,21 +1690,6 @@
         function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
         function roleTitleOf(s) { return (s.title && s.title.trim()) || (ROLE_DEFAULTS[s.role] ? ROLE_DEFAULTS[s.role].title : 'عضو جهاز فني'); }
 
-        function parseTeamPayload(str) {
-            const out = { matches: null, staff: null };
-            try {
-                const p = str ? JSON.parse(str) : null;
-                if (Array.isArray(p)) out.matches = p;
-                else if (p && typeof p === 'object') {
-                    if (Array.isArray(p.matches)) out.matches = p.matches;
-                    if (Array.isArray(p.staff)) out.staff = p.staff;
-                }
-            } catch (e) {}
-            return out;
-        }
-
-        function buildTeamPayload() { return JSON.stringify({ matches: teamOverallMatches, staff: staffDatabase }); }
-
         function defaultFieldsForRole(role) {
             if (role === 'doctor') return [
                 { id: newId('f_'), label: 'اللاعب', type: 'player' },
@@ -2021,23 +1712,6 @@
                 || staffDatabase.some(s => s.id !== exceptStaffId && String(s.passCode) === code);
         }
 
-        function mergeCloudStaffRecords(cloudStaff) {
-            cloudStaff.forEach(cs => {
-                const ls = staffDatabase.find(x => x.id === cs.id);
-                if (!ls) return;
-                ls.records = ls.records || [];
-                const have = new Set(ls.records.map(r => r.id));
-                (cs.records || []).forEach(r => {
-                    if (!have.has(r.id) && !deletedStaffRecordIds.includes(r.id)) ls.records.push(r);
-                });
-                ls.cards = ls.cards || [];
-                const haveC = new Set(ls.cards.map(c => c.id));
-                (cs.cards || []).forEach(c => {
-                    if (!haveC.has(c.id) && !deletedStaffCardIds.includes(c.id)) ls.cards.push(c);
-                });
-            });
-        }
-
         // ---------- واجهة حسب الدور ----------
         function applyRoleUI() {
             const show = (id, v) => { const e = document.getElementById(id); if (e) e.classList.toggle('hidden', !v); };
@@ -2046,7 +1720,8 @@
             show('teamAnalyticsCard', teamView);
             show('topScorersCard', teamView);
             show('topAssistsCard', teamView);
-            show('cardsCard', teamView);
+            show('cardsCard', teamView || canManageCards());
+            show('leagueCard', teamView);
             show('topFriendlyScorersCard', teamView);
             show('topFriendlyAssistsCard', teamView);
             show('staffMgmtSection', isAdmin);
@@ -2069,7 +1744,7 @@
             if (!staffDatabase.length) { box.innerHTML = '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا يوجد أعضاء جهاز فني بعد. أضف أول عضو من الأعلى.</p>'; return; }
             box.innerHTML = staffDatabase.map(s => {
                 const perms = s.permissions || {};
-                const permHTML = STAFF_PERMS.map(p => `<label class="perm-item"><input type="checkbox" ${perms[p.k] ? 'checked' : ''} onchange="setStaffPerm('${s.id}','${p.k}',this.checked)"> ${p.l}</label>`).join('');
+                const permHTML = STAFF_PERMS.map(p => `<label class="perm-item"><input type="checkbox" ${(perms[p.k] || (p.k === 'manageCards' && perms[p.k] === undefined && (s.role === 'admin' || /[إا]داري/.test(s.title || '')))) ? 'checked' : ''} onchange="setStaffPerm('${s.id}','${p.k}',this.checked)"> ${p.l}</label>`).join('');
                 const fieldsHTML = (s.fields || []).map(f => `
                     <div class="dynamic-stat-row">
                         <input type="text" class="form-control" value="${escapeHtml(f.label)}" onchange="renameStaffField('${s.id}','${f.id}',this.value)">
@@ -2277,38 +1952,271 @@
 
         // حفظ سجلات عضو الجهاز الفني (غير الكابتن) في الشيت بدون المساس ببيانات الكابتن
         async function persistOwnStaffRecords() {
-            if (!currentStaff || GOOGLE_SCRIPT_URL === "") return;
-            try { localStorage.setItem('hz_staff', JSON.stringify(staffDatabase)); } catch (e) {}
-            let cloud;
+            if (!currentStaff) return;
             try {
-                const res = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                cloud = await res.json();
-            } catch (e) { alert('⚠️ تعذر الاتصال بالشيت، لم يتم الحفظ. جرّب مرة أخرى.'); return; }
-            const tp = parseTeamPayload(cloud.teamData);
-            const cloudStaff = tp.staff || [];
-            const target = cloudStaff.find(x => x.id === currentStaff.id);
-            if (!target) { alert('⚠️ حسابك غير موجود في الشيت، تواصل مع الكابتن.'); return; }
-            target.records = JSON.parse(JSON.stringify(currentStaff.records || []));
-            target.cards = JSON.parse(JSON.stringify(currentStaff.cards || []));
-            try {
-                await fetch(GOOGLE_SCRIPT_URL, {
-                    method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: "saveData",
-                        playersData: cloud.playersData || JSON.stringify(playersFullDatabase),
-                        teamData: JSON.stringify({ matches: tp.matches || teamOverallMatches, staff: cloudStaff })
-                    })
+                const r = await api('saveMine', { records: currentStaff.records || [], cards: currentStaff.cards || [] });
+                alert(r.ok ? '✅ تم الحفظ بنجاح.' : '⚠️ ' + apiErrorText(r.error));
+            } catch (e) { alert('⚠️ تعذر الاتصال بالسيرفر، لم يتم الحفظ.'); }
+        }
+
+        // ===== الجولات ومربعات الماتشات =====
+        var captainCards = [];
+        var league = { teams: [], week: 0, previous: [] };
+        var leagueEditing = false, leaguePreview = null, leagueDraft = '';
+        var openPlayerId = null, showAllMatches = false;
+
+        const ROUND_WORDS = ['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
+        function roundName(n) { return 'الجولة ' + (ROUND_WORDS[n - 1] || n); }
+        function roundLabel(m) {
+            const r = normalizeDigits(String(m.round || '')).trim();
+            if (r) return /^\d+$/.test(r) ? roundName(parseInt(r)) : r;
+            const same = teamOverallMatches.filter(x => x && (x.matchType === 'friendly') === (m.matchType === 'friendly'));
+            const n = roundName(same.indexOf(m) + 1);
+            return m.matchType === 'friendly' ? n.replace('الجولة', 'الودية') : n;
+        }
+        function roundLabelByName(name) {
+            const n = String(name || '').trim();
+            const tm = teamOverallMatches.find(x => x && String(x.matchName || '').trim() === n);
+            return tm ? roundLabel(tm) : 'ودية';
+        }
+        function resultClass(r) { return r === 'فوز' ? 'sq-win' : r === 'تعادل' ? 'sq-draw' : r === 'هزيمة' ? 'sq-loss' : ''; }
+
+        function statBox(label, val) { return `<div class="stat-box"><div class="stat-label">${label}</div><div class="stat-val">${val}</div></div>`; }
+        function playerStatBoxes(m) {
+            let h = '';
+            if (m.minutes) h += statBox('الدقائق', m.minutes);
+            if (m.goals) h += statBox('الأهداف', m.goals);
+            if (m.assists) h += statBox('الأسيستات', m.assists);
+            if (m.rating) h += statBox('التقييم', m.rating);
+            (m.stats || []).forEach(st => { if (st.label || st.value) h += statBox(st.label, st.value); });
+            return h;
+        }
+        function playerNotes(m) { return m.notes ? `<p style="font-size:0.8rem; color:var(--text-light); margin-top:0.5rem; line-height:1.5;"><strong>تحليل:</strong> ${m.notes}</p>` : ''; }
+
+        function showMatchView(html) {
+            document.getElementById('matchViewBody').innerHTML = html;
+            document.getElementById('matchViewModal').classList.remove('hidden');
+        }
+        function closeMatchView() { document.getElementById('matchViewModal').classList.add('hidden'); }
+
+        // اللاعب يشوف أرقامه هو بس، والكابتن والجهاز المسموح له يشوفوا الكل
+        function matchPlayersHTML(name) {
+            const all = isAdmin || can('viewAllPlayers');
+            const pool = all ? playersFullDatabase : (loggedInPlayer ? [loggedInPlayer] : []);
+            const n = String(name || '').trim();
+            const rows = [];
+            pool.forEach(p => (p.matches || []).forEach(m => { if (String(m.matchName || '').trim() === n) rows.push({ p, m }); }));
+            if (!rows.length) return all ? '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لا توجد إحصائيات لاعبين لهذه المباراة.</p>' : '';
+            let html = '';
+            if (all) {
+                const totals = {};
+                rows.forEach(({ m }) => (m.stats || []).forEach(st => {
+                    const v = Number(normalizeDigits(String(st.value)));
+                    const l = String(st.label || '').trim();
+                    if (l && Number.isFinite(v)) totals[l] = (totals[l] || 0) + v;
+                }));
+                const keys = Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
+                if (keys.length) html += `<h4 style="margin:1rem 0 0.5rem; color:var(--secondary);">📈 مجموع إحصائيات الفريق في الماتش</h4><div class="match-stats-grid">${keys.map(k => statBox(k, totals[k])).join('')}</div>`;
+            }
+            html += `<h4 style="margin:1rem 0 0.5rem; color:var(--secondary);">${all ? '👥 إحصائيات اللاعبين' : '👤 إحصائياتك في الماتش'}</h4>`;
+            html += rows.map(({ p, m }) => `
+                <details ${all ? '' : 'open'} style="border:1px solid var(--border); border-radius:0.6rem; padding:0.6rem; margin-bottom:0.5rem;">
+                    <summary style="cursor:pointer; font-weight:800;">${escapeHtml(p.name)} <span style="color:var(--text-light);">#${escapeHtml(p.number)}</span>${m.rating ? ` — ⭐ ${escapeHtml(m.rating)}` : ''}${parseInt(m.goals) ? ` — ⚽ ${parseInt(m.goals)}` : ''}${parseInt(m.assists) ? ` — 🎯 ${parseInt(m.assists)}` : ''}</summary>
+                    <div class="match-stats-grid" style="margin-top:0.6rem;">${playerStatBoxes(m)}</div>${playerNotes(m)}
+                </details>`).join('');
+            return html;
+        }
+
+        function openTeamMatchView(idx) {
+            migrateAssists();
+            const m = teamOverallMatches[idx];
+            if (!m) return;
+            const adminBtns = isAdmin ? `<div style="display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap; margin-top:0.75rem;">
+                <button class="btn-edit-match" style="flex:none;" onclick="closeMatchView(); openTeamMatchModal(teamOverallMatches[${idx}].id)">✏️ تعديل الماتش والجولة</button>
+                <button class="btn-edit-match" style="flex:none;" onclick="moveTeamMatch(${idx}, -1); closeMatchView()">▲ قدّمه</button>
+                <button class="btn-edit-match" style="flex:none;" onclick="moveTeamMatch(${idx}, 1); closeMatchView()">▼ أخّره</button>
+                <button class="btn-delete-match" style="flex:none;" onclick="closeMatchView(); deleteTeamMatchAt(${idx})">🗑️ حذف</button></div>` : '';
+            showMatchView(`<h3 style="color:var(--primary); text-align:center;">${escapeHtml(roundLabel(m))}${m.matchType === 'friendly' ? ' (ودية)' : ''}</h3>
+                <p style="text-align:center; font-weight:800; margin:0.4rem 0 0.8rem;">${escapeHtml(m.matchName)}</p>
+                <div class="match-stats-grid">${statBox('النتيجة', `${escapeHtml(m.goalsFor||0)} - ${escapeHtml(m.goalsAgainst||0)}`)}${statBox('الحالة', escapeHtml(m.result || '—'))}${statBox('التمريرات', escapeHtml(m.passes || 0))}</div>
+                ${adminBtns}${matchPlayersHTML(m.matchName)}`);
+        }
+
+        function openNamedMatchView(name, i) {
+            migrateAssists();
+            showMatchView(`<h3 style="color:var(--primary); text-align:center;">${escapeHtml(name)}</h3>
+                ${isAdmin ? `<div style="text-align:center; margin-top:0.6rem;"><button class="btn-edit-match" style="flex:none;" onclick="closeMatchView(); openTeamMatchModal(null, window._detectedFriendly[${i}], 'friendly')">➕ إضافة النتيجة</button></div>` : ''}
+                ${matchPlayersHTML(name)}`);
+        }
+
+        function openPlayerMatchView(playerId, mIdx) {
+            const p = playersFullDatabase.find(x => String(x.id) === String(playerId));
+            const m = p && (p.matches || [])[mIdx];
+            if (!m) return;
+            showMatchView(`<h3 style="color:var(--primary); text-align:center;">${escapeHtml(roundLabelByName(m.matchName))}</h3>
+                <p style="text-align:center; font-weight:800; margin:0.4rem 0 0.8rem;">${escapeHtml(m.matchName || 'مباراة')} — ${escapeHtml(p.name)}</p>
+                <div class="match-stats-grid">${playerStatBoxes(m)}</div>${playerNotes(m)}
+                ${isAdmin ? `<div style="display:flex; gap:0.5rem; margin-top:1rem;">
+                    <button class="btn-edit-match" onclick="closeMatchView(); movePlayerMatchAt('${p.id}', ${mIdx}, -1)">▲</button>
+                    <button class="btn-edit-match" onclick="closeMatchView(); movePlayerMatchAt('${p.id}', ${mIdx}, 1)">▼</button>
+                    <button class="btn-edit-match" onclick="closeMatchView(); openEditMatchModal('${p.id}', '${m.id}')">✏️ تعديل</button>
+                    <button class="btn-delete-match" onclick="closeMatchView(); deletePlayerMatch('${p.id}', '${m.id}')">🗑️ حذف</button></div>` : ''}`);
+        }
+
+        // رابط جوجل درايف بيتحول لرابط صورة مباشر
+        function photoUrl(u) {
+            u = String(u || '').trim();
+            const d = u.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/);
+            if (d) return 'https://drive.google.com/thumbnail?id=' + d[1] + '&sz=w400';
+            return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+        }
+        // لو الصورة ما فتحتش بتختفي ويفضل المربع عادي
+        function playerPhoto(p, size) {
+            const u = photoUrl(p.photo);
+            return u ? `<img class="p-photo" style="width:${size}px; height:${size}px;" src="${escapeHtml(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+        }
+        function openPlayer(id) {
+            openPlayerId = id; showAllMatches = false;
+            displayPlayers(activeDataset);
+            document.getElementById('contentContainer').scrollIntoView();
+        }
+        function toggleAllMatches() { showAllMatches = !showAllMatches; displayPlayers(activeDataset); }
+
+        // ===== جدول الترتيب =====
+        const LG_COLS = [['p','لعب'],['w','فاز'],['d','تعادل'],['l','خسر'],['gf','له'],['ga','عليه'],['pts','نقاط']];
+        function cleanLeague(x) {
+            return { teams: (x && Array.isArray(x.teams)) ? x.teams : [], week: (x && x.week) || 0, previous: (x && Array.isArray(x.previous)) ? x.previous : [] };
+        }
+        function teamKey(n) {
+            return String(n || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+        }
+        function sortedTeams() {
+            return league.teams.slice().sort((a, b) => (b.pts - a.pts) || ((b.gf - b.ga) - (a.gf - a.ga)) || (b.gf - a.gf) || a.name.localeCompare(b.name, 'ar'));
+        }
+
+        function renderLeague() {
+            const box = document.getElementById('leagueContainer');
+            if (!box) return;
+            let html = '';
+            if (!league.teams.length && !leagueEditing) html += '<p style="text-align:center; color:var(--text-light); font-weight:bold;">لسه الجدول ما اتحطش.</p>';
+            else if (leagueEditing) {
+                html += `<div class="league-wrap"><table class="league-table"><thead><tr><th>الفريق</th>${LG_COLS.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${league.teams.map((t, i) => `<tr>
+                    <td><input class="lg-name" value="${escapeHtml(t.name)}" onchange="setLeagueCell(${i}, 'name', this.value)"></td>
+                    ${LG_COLS.map(c => `<td><input inputmode="numeric" value="${escapeHtml(t[c[0]])}" onchange="setLeagueCell(${i}, '${c[0]}', this.value)"></td>`).join('')}
+                    <td><button class="btn-delete-match" onclick="removeLeagueTeam(${i})">🗑️</button></td></tr>`).join('')}</tbody></table></div>`;
+            } else {
+                html += `<p style="font-size:0.85rem; font-weight:800; color:var(--text-light); margin-bottom:0.5rem;">${league.week ? 'بعد ' + roundName(league.week) : ''}</p>
+                <div class="league-wrap"><table class="league-table"><thead><tr><th>#</th><th>الفريق</th>${LG_COLS.map(c => `<th>${c[1]}</th>`).join('')}<th>فارق</th></tr></thead><tbody>${sortedTeams().map((t, i) => `<tr class="${teamKey(t.name).includes(teamKey('شبان قنا')) ? 'us' : ''}">
+                    <td>${i + 1}</td><td style="text-align:right;">${escapeHtml(t.name)}</td>${LG_COLS.map(c => `<td>${escapeHtml(t[c[0]])}</td>`).join('')}<td dir="ltr">${t.gf - t.ga}</td></tr>`).join('')}</tbody></table></div>`;
+            }
+            if (isAdmin) {
+                if (leagueEditing) {
+                    html += `<div style="margin-top:0.75rem;">
+                        <textarea id="lgBulk" class="form-control" rows="4" style="letter-spacing:normal; text-align:right;" placeholder="الصق الجدول، كل فريق في سطر:&#10;الاسم ثم لعب فاز تعادل خسر له عليه نقاط&#10;شبان قنا 3 1 1 1 4 3 4"></textarea>
+                        <div class="view-toggle" style="margin-top:0.6rem;">
+                            <button type="button" onclick="importLeague()">📥 إضافة من النص</button>
+                            <button type="button" onclick="addLeagueTeam()">➕ فريق</button>
+                            <label style="font-weight:800; align-self:center;">آخر جولة محسوبة: <input type="number" min="0" style="width:4rem;" value="${league.week}" onchange="saveStateToHistory(); league.week = parseInt(this.value) || 0;"></label>
+                            <button type="button" class="on" onclick="leagueEditing = false; renderLeague();">✅ تم</button>
+                        </div></div>`;
+                } else {
+                    html += `<div class="view-toggle" style="margin-top:0.75rem;"><button type="button" onclick="leagueEditing = true; leaguePreview = null; renderLeague();">✏️ حط / عدّل الجدول</button>${league.previous.length ? '<button type="button" onclick="undoLeagueWeek()">↩️ إلغاء آخر أسبوع</button>' : ''}</div>`;
+                    if (league.teams.length) {
+                        html += `<div style="background:#f1f5f9; border-radius:0.75rem; padding:0.9rem;">
+                            <div style="font-weight:800; margin-bottom:0.4rem;">📝 نتائج الأسبوع (${roundName(league.week + 1)})</div>
+                            <textarea id="lgResults" class="form-control" rows="5" style="letter-spacing:normal; text-align:right;" placeholder="كل ماتش في سطر، مثال:&#10;شبان قنا 2 - 1 أسوان" oninput="leagueDraft = this.value; if (leaguePreview) { leaguePreview = null; document.getElementById('lgPreview').innerHTML = ''; }">${escapeHtml(leagueDraft)}</textarea>
+                            <div class="view-toggle" style="margin:0.6rem 0 0;"><button type="button" onclick="previewWeek()">🔍 راجع النتائج</button></div>
+                            <div id="lgPreview">${previewHTML()}</div></div>`;
+                    }
+                }
+                html += '<p style="font-size:0.75rem; color:var(--text-light); text-align:center; margin-top:0.5rem;">بعد أي تعديل دوس «حفظ وتحديث البيانات» عشان يظهر للاعيبة.</p>';
+            }
+            box.innerHTML = html;
+        }
+
+        function setLeagueCell(i, k, v) {
+            saveStateToHistory();
+            league.teams[i][k] = k === 'name' ? v.trim() : (parseInt(normalizeDigits(v)) || 0);
+        }
+        function newTeam(name, nums) {
+            const t = { name };
+            LG_COLS.forEach((c, i) => t[c[0]] = (nums && nums[i]) || 0);
+            return t;
+        }
+        function addLeagueTeam() { saveStateToHistory(); league.teams.push(newTeam('')); renderLeague(); }
+        function removeLeagueTeam(i) { if (!confirm('حذف الفريق من الجدول؟')) return; saveStateToHistory(); league.teams.splice(i, 1); renderLeague(); }
+        function importLeague() {
+            const lines = normalizeDigits(document.getElementById('lgBulk').value).split('\n').map(x => x.trim()).filter(Boolean);
+            if (!lines.length) return;
+            const bad = [], parsed = [];
+            lines.forEach(line => {
+                const tok = line.replace(/[|,،\t]+/g, ' ').split(/\s+/);
+                const nums = [];
+                while (tok.length && /^\d+$/.test(tok[tok.length - 1])) nums.unshift(parseInt(tok.pop()));
+                const name = tok.join(' ').replace(/^\d+\s*[-.)]?\s*/, '');
+                if (!name || (nums.length !== 0 && nums.length !== 7)) bad.push(line);
+                else parsed.push(newTeam(name, nums));
+            });
+            if (bad.length) { alert('السطور دي محتاجة 7 أرقام (لعب فاز تعادل خسر له عليه نقاط) أو الاسم لوحده:\n' + bad.join('\n')); return; }
+            saveStateToHistory();
+            parsed.forEach(t => {
+                const i = league.teams.findIndex(x => teamKey(x.name) === teamKey(t.name));
+                if (i > -1) league.teams[i] = t; else league.teams.push(t);
+            });
+            renderLeague();
+        }
+
+        function parseWeek(text) {
+            const games = [], errors = [], seen = new Set();
+            const find = n => league.teams.findIndex(t => teamKey(t.name) === teamKey(n));
+            normalizeDigits(text).split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+                let m = line.match(/^(.+?)\s+(\d+)\s*[-–—:x×\/]\s*(\d+)\s+(.+)$/), h, a, hg, ag;
+                if (m) { h = m[1]; hg = +m[2]; ag = +m[3]; a = m[4]; }
+                else if ((m = line.match(/^(.+?)\s+(\d+)\s*[-–—,،]?\s+(.+?)\s+(\d+)$/))) { h = m[1]; hg = +m[2]; a = m[3]; ag = +m[4]; }
+                else { errors.push('مش فاهم السطر: ' + line); return; }
+                const hi = find(h), ai = find(a);
+                if (hi < 0) errors.push('الفريق «' + h.trim() + '» مش في الجدول');
+                if (ai < 0) errors.push('الفريق «' + a.trim() + '» مش في الجدول');
+                if (hi < 0 || ai < 0) return;
+                if (hi === ai || seen.has(hi) || seen.has(ai)) { errors.push('فريق مكرر في نفس الأسبوع: ' + line); return; }
+                seen.add(hi); seen.add(ai);
+                games.push({ hi, ai, hg, ag });
+            });
+            return { games, errors };
+        }
+        function previewWeek() { leaguePreview = parseWeek(document.getElementById('lgResults').value); renderLeague(); }
+        function previewHTML() {
+            if (!leaguePreview) return '';
+            const { games, errors } = leaguePreview;
+            if (errors.length) return `<div style="color:#b91c1c; font-weight:800; margin-top:0.6rem;">⚠️ صلّح الأول:<br>${errors.map(escapeHtml).join('<br>')}</div>`;
+            if (!games.length) return '<div style="margin-top:0.6rem; font-weight:800;">اكتب النتائج الأول.</div>';
+            return `<div style="margin-top:0.6rem; font-weight:700;">${games.map(g => {
+                const h = escapeHtml(league.teams[g.hi].name), a = escapeHtml(league.teams[g.ai].name);
+                return `<div>${g.hg === g.ag ? `🤝 ${h} تعادل مع ${a}` : `✅ ${g.hg > g.ag ? h : a} كسب ${g.hg > g.ag ? a : h}`} (${Math.max(g.hg, g.ag)} - ${Math.min(g.hg, g.ag)})</div>`;
+            }).join('')}</div><div class="view-toggle" style="margin:0.6rem 0 0;"><button type="button" class="on" onclick="applyWeek()">✅ احسب وحدّث الجدول</button></div>`;
+        }
+        function applyWeek() {
+            if (!isAdmin || !leaguePreview || leaguePreview.errors.length || !leaguePreview.games.length) return;
+            saveStateToHistory();
+            league.previous = league.previous.concat([{ week: league.week, teams: JSON.parse(JSON.stringify(league.teams)) }]).slice(-3);
+            leaguePreview.games.forEach(g => {
+                [[g.hi, g.hg, g.ag], [g.ai, g.ag, g.hg]].forEach(([i, f, ag]) => {
+                    const t = league.teams[i];
+                    t.p++; t.gf += f; t.ga += ag;
+                    if (f > ag) { t.w++; t.pts += 3; } else if (f === ag) { t.d++; t.pts += 1; } else t.l++;
                 });
-            } catch (e) { alert('⚠️ تعذر إرسال البيانات للشيت.'); return; }
-            await new Promise(r => setTimeout(r, 2000));
-            let ok = false;
-            try {
-                const chk = await fetch(GOOGLE_SCRIPT_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                const j = await chk.json();
-                const me = (parseTeamPayload(j.teamData).staff || []).find(x => x.id === currentStaff.id);
-                ok = !!me && (me.records || []).length === (currentStaff.records || []).length && (me.cards || []).length === (currentStaff.cards || []).length;
-            } catch (e) {}
-            alert(ok ? '✅ تم الحفظ بنجاح.' : '⚠️ ما اتأكدتش إن البيانات وصلت للشيت، جرّب تاني.');
+            });
+            league.week++;
+            leaguePreview = null; leagueDraft = '';
+            renderLeague();
+        }
+        function undoLeagueWeek() {
+            if (!league.previous.length || !confirm('ترجع الجدول لقبل آخر أسبوع؟')) return;
+            saveStateToHistory();
+            const prev = league.previous.pop();
+            league.teams = prev.teams; league.week = prev.week;
+            leaguePreview = null;
+            renderLeague();
         }
 
         function logout() { location.reload(); }
